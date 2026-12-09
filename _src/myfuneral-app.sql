@@ -6,7 +6,7 @@
 -- 표: mf_hq(본부) · mf_team(팀) · mf_staff(직원) · mf_consult(사전 상담 · 가입증서) · mf_grave(장지 상담, 2026-12-09)
 --     mf_coupon(할인권) · mf_funeral(장례 행사) · mf_setting(직인 등) · mf_log(누가 언제 무엇을)
 -- 앱은 표를 직접 읽지 못하고, 아래 mf_ 함수로만 읽고 씁니다 (보는 범위를 함수가 지킴).
--- 보는 범위: 본사(admin) 전체 · 본부장(head) 자기 본부 · 선임팀장(leader) · 팀장(member) 자기 것
+-- 보는 범위 · 할 수 있는 일: 본사(admin)는 모두. 본부장(head) · 선임팀장(leader) · 팀장(member)은 「직급별 권한」(mf_setting 'perm', 본사가 앱에서 켜고 끔 · 없으면 mf__perm_def 기본값)
 -- 2026-12-09 팀 없이 본부만 쓴다 (사용자 지시 「본부만 설정하면 팀은 없어도 됨. 본부장 · 선임팀장 · 팀장(팀원)」). mf_team 표와 team_id 칸은 남겨 두지만 쓰지 않는다.
 -- 로그인 아이디는 휴대폰 번호 → 내부 이메일 「번호@staff.myfuneral.co.kr」 (메일은 보내지 않음)
 -- ════════════════════════════════════════════════════════════════════
@@ -194,11 +194,39 @@ begin
   return s;
 end $$;
 
+-- ── 직급별 권한 (2026-12-09 「각 직급별로 권한도 다르게」) ─────────────────
+-- view_hq 본부 기록 보기 · edit_hq 본부 기록 수정 · assign 담당자 지정 · coupon 할인권 따로 발급 · 등록 · void 할인권 무효 처리
+-- settle 정산 완료 처리 · staff 본부 직원 관리(목록 · 비밀번호 초기화, 아래 직급만) · approve 가입 승인(자기 본부 · 아래 직급으로)
+create or replace function public.mf__perm_def() returns jsonb language sql immutable as $$
+  select '{"head":  {"view_hq":true, "edit_hq":true, "assign":true, "coupon":true,"void":false,"settle":true,"staff":true, "approve":false},
+           "leader":{"view_hq":true, "edit_hq":false,"assign":false,"coupon":true,"void":false,"settle":true,"staff":false,"approve":false},
+           "member":{"view_hq":false,"edit_hq":false,"assign":false,"coupon":true,"void":false,"settle":true,"staff":false,"approve":false}}'::jsonb
+$$;
+create or replace function public.mf__perms() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('head', (x.d->'head') || coalesce(x.s->'head','{}'::jsonb),
+                            'leader', (x.d->'leader') || coalesce(x.s->'leader','{}'::jsonb),
+                            'member', (x.d->'member') || coalesce(x.s->'member','{}'::jsonb))
+  from (select public.mf__perm_def() d, (select nullif(value,'')::jsonb from public.mf_setting where key = 'perm') s) x
+$$;
+create or replace function public.mf__perm(me public.mf_staff, k text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select me.role = 'admin' or coalesce((public.mf__perms() -> me.role ->> k)::boolean, false)
+$$;
+create or replace function public.mf__rank(r text) returns int language sql immutable as $$
+  select coalesce(array_position(array['admin','head','leader','member'], r), 9)
+$$;
 create or replace function public.mf__see(me public.mf_staff, p_owner uuid, p_hq bigint, p_team bigint) returns boolean
-language sql immutable as $$
+language sql stable as $$
   select me.role = 'admin'
       or p_owner = me.id
-      or (me.role = 'head' and me.hq_id is not null and p_hq = me.hq_id)
+      or (me.hq_id is not null and p_hq = me.hq_id and public.mf__perm(me, 'view_hq'))
+$$;
+create or replace function public.mf__edit(me public.mf_staff, p_owner uuid, p_hq bigint) returns boolean
+language sql stable as $$
+  select me.role = 'admin'
+      or p_owner = me.id
+      or (me.hq_id is not null and p_hq = me.hq_id and public.mf__perm(me, 'view_hq') and public.mf__perm(me, 'edit_hq'))
 $$;
 
 create or replace function public.mf__code(prefix text) returns text language plpgsql volatile as $$
@@ -232,7 +260,8 @@ begin
     'hq_id', s.hq_id, 'hq_name', (select name from public.mf_hq where id = s.hq_id),
     'team_id', s.team_id, 'team_name', (select name from public.mf_team where id = s.team_id),
     'must_change_pw', s.must_change_pw,
-    'pending', case when s.role = 'admin' and s.status = 'active' then (select count(*) from public.mf_staff where status = 'pending') else 0 end);
+    'perm', case when s.role = 'admin' then (select jsonb_object_agg(k, true) from jsonb_object_keys(public.mf__perm_def()->'head') k) else coalesce(public.mf__perms() -> s.role, '{}'::jsonb) end,
+    'pending', case when s.status = 'active' and public.mf__perm(s, 'approve') then (select count(*) from public.mf_staff where status = 'pending') else 0 end);
 end $$;
 
 create or replace function public.mf_set_my_name(p_name text) returns void
@@ -313,15 +342,17 @@ begin
       array_position(array['admin','head','leader','member'], s.role), s.name)
     from public.mf_staff s left join public.mf_hq h on h.id = s.hq_id left join public.mf_team t on t.id = s.team_id
     where me.role = 'admin'
-       or (me.role = 'head' and s.hq_id = me.hq_id and s.status <> 'pending')
-       or s.id = me.id), '[]'::jsonb);
+       or s.id = me.id
+       or (public.mf__perm(me, 'staff') and me.hq_id is not null and s.hq_id = me.hq_id and s.status <> 'pending')
+       or (public.mf__perm(me, 'assign') and me.hq_id is not null and s.hq_id = me.hq_id and s.status = 'active')
+       or (public.mf__perm(me, 'approve') and (s.status = 'pending' or (me.hq_id is not null and s.hq_id = me.hq_id)))), '[]'::jsonb);
 end $$;
 
 create or replace function public.mf_staff_set(p_id uuid, p_role text, p_status text, p_hq bigint, p_team bigint) returns void
 language plpgsql security definer set search_path = public as $$
 declare me public.mf_staff := public.mf__me(); old public.mf_staff; v_hq bigint := p_hq;
 begin
-  if me.role <> 'admin' then perform public.mf__err('직원 승인 · 역할 지정은 본사만 할 수 있습니다.'); end if;
+  if not public.mf__perm(me, 'approve') then perform public.mf__err('직원 승인 · 직급 지정 권한이 없습니다. 본사에 요청해 주십시오.'); end if;
   select * into old from public.mf_staff where id = p_id;
   if old.id is null then perform public.mf__err('직원을 찾지 못했습니다.'); end if;
   if p_role not in ('admin','head','leader','member') then perform public.mf__err('역할을 선택해 주십시오.'); end if;
@@ -329,6 +360,12 @@ begin
   if v_hq is not null and not exists (select 1 from public.mf_hq where id = v_hq) then perform public.mf__err('본부를 찾지 못했습니다.'); end if;
   if p_status = 'active' and p_role in ('head','leader','member') and v_hq is null then perform public.mf__err('본부를 선택해 주십시오.'); end if;
   if p_id = me.id and p_status <> 'active' then perform public.mf__err('본인 계정은 사용 중지할 수 없습니다.'); end if;
+  if me.role <> 'admin' then
+    if p_id = me.id then perform public.mf__err('본인 직급은 바꿀 수 없습니다.'); end if;
+    if public.mf__rank(p_role) <= public.mf__rank(me.role) then perform public.mf__err('본인보다 아래 직급으로만 지정할 수 있습니다.'); end if;
+    if v_hq is distinct from me.hq_id then perform public.mf__err('본인 본부로만 지정할 수 있습니다.'); end if;
+    if not (old.status = 'pending' or (old.hq_id = me.hq_id and public.mf__rank(old.role) > public.mf__rank(me.role))) then perform public.mf__err('이 직원은 변경할 수 없습니다.'); end if;
+  end if;
   if old.role = 'admin' and old.status = 'active' and (p_role <> 'admin' or p_status <> 'active')
      and (select count(*) from public.mf_staff where role = 'admin' and status = 'active') <= 1 then
     perform public.mf__err('본사 계정이 하나는 있어야 합니다.');
@@ -350,7 +387,7 @@ declare me public.mf_staff := public.mf__me(); t public.mf_staff; pw text;
 begin
   select * into t from public.mf_staff where id = p_id;
   if t.id is null then perform public.mf__err('직원을 찾지 못했습니다.'); end if;
-  if not (me.role = 'admin' or (me.role = 'head' and t.hq_id = me.hq_id and t.role in ('leader','member'))) then
+  if not (me.role = 'admin' or (public.mf__perm(me, 'staff') and me.hq_id is not null and t.hq_id = me.hq_id and public.mf__rank(t.role) > public.mf__rank(me.role))) then
     perform public.mf__err('비밀번호를 초기화할 수 없는 직원입니다.');
   end if;
   pw := lpad((floor(random()*1000000))::int::text, 6, '0') || 'mf';
@@ -401,13 +438,15 @@ begin
   if v_id is not null then
     select * into c from public.mf_consult where id = v_id for update;
     if c.id is null or not public.mf__see(me, c.owner_id, c.hq_id, c.team_id) then perform public.mf__err('상담을 찾지 못했습니다.'); end if;
+    if not public.mf__edit(me, c.owner_id, c.hq_id) then perform public.mf__err('이 상담을 수정할 권한이 없습니다. 담당자나 본부장에게 요청해 주십시오.'); end if;
     v_owner := c.owner_id;
   else
     v_owner := me.id;
   end if;
-  if me.role in ('admin','head','leader') and nullif(p->>'owner_id','') is not null then
+  if nullif(p->>'owner_id','') is not null and (p->>'owner_id')::uuid is distinct from v_owner then
+    if not public.mf__perm(me, 'assign') then perform public.mf__err('담당자를 지정 · 변경할 권한이 없습니다.'); end if;
     select * into o from public.mf_staff where id = (p->>'owner_id')::uuid and status = 'active';
-    if o.id is null or not public.mf__see(me, o.id, o.hq_id, o.team_id) then perform public.mf__err('담당자를 변경할 수 없습니다.'); end if;
+    if o.id is null or not (me.role = 'admin' or (me.hq_id is not null and o.hq_id = me.hq_id)) then perform public.mf__err('담당자를 변경할 수 없습니다.'); end if;
     v_owner := o.id;
   end if;
   select * into o from public.mf_staff where id = v_owner;
@@ -521,6 +560,7 @@ create or replace function public.mf_coupon_register(p_code text, p_name text, p
 language plpgsql security definer set search_path = public as $$
 declare me public.mf_staff := public.mf__me(); v_code text := upper(trim(coalesce(p_code,'')));
 begin
+  if not public.mf__perm(me, 'coupon') then perform public.mf__err('할인권 발급 · 등록 권한이 없습니다.'); end if;
   if exists (select 1 from public.mf_coupon c where c.code = v_code) then perform public.mf__err('이미 등록된 할인권입니다. 조회하여 상태를 확인해 주십시오.'); end if;
   perform public.mf__coupon_hold(me, v_code, left(coalesce(p_name,''),40), left(coalesce(p_phone,''),20), null, me.id, me.hq_id, me.team_id);
   return public.mf_coupon_get(v_code);
@@ -530,9 +570,11 @@ create or replace function public.mf_coupon_void(p_code text, p_reason text) ret
 language plpgsql security definer set search_path = public as $$
 declare me public.mf_staff := public.mf__me(); v_code text := upper(trim(coalesce(p_code,''))); cp public.mf_coupon;
 begin
-  if me.role <> 'admin' then perform public.mf__err('무효 처리는 본사만 할 수 있습니다.'); end if;
+  if not public.mf__perm(me, 'void') then perform public.mf__err('할인권 무효 처리 권한이 없습니다.'); end if;
   if v_code !~ '^MF-[0-9]{6}-[A-HJ-NP-Z2-9]{4}$' then perform public.mf__err('할인권 번호 형식이 올바르지 않습니다.'); end if;
   select * into cp from public.mf_coupon c where c.code = v_code for update;
+  if me.role <> 'admin' and cp.code is null then perform public.mf__err('등록되지 않은 할인권은 본사만 무효 처리할 수 있습니다.'); end if;
+  if me.role <> 'admin' and cp.hq_id is distinct from me.hq_id then perform public.mf__err('다른 본부 할인권은 무효 처리할 수 없습니다.'); end if;
   if cp.code is null then
     insert into public.mf_coupon(code, status, registered_by, void_by, void_at, void_reason) values (v_code, 'void', me.id, me.id, now(), left(coalesce(p_reason,''),120));
   elsif cp.status = 'used' then perform public.mf__err('장례에 사용된 할인권은 장례 기록에서 먼저 삭제해 주십시오.');
@@ -578,13 +620,15 @@ begin
   if v_id is not null then
     select * into f from public.mf_funeral where id = v_id for update;
     if f.id is null or not public.mf__see(me, f.owner_id, f.hq_id, f.team_id) then perform public.mf__err('장례 기록을 찾지 못했습니다.'); end if;
+    if not public.mf__edit(me, f.owner_id, f.hq_id) then perform public.mf__err('이 장례 기록을 수정할 권한이 없습니다. 담당자나 본부장에게 요청해 주십시오.'); end if;
     v_owner := f.owner_id;
   else
     v_owner := me.id;
   end if;
-  if me.role in ('admin','head','leader') and nullif(p->>'owner_id','') is not null then
+  if nullif(p->>'owner_id','') is not null and (p->>'owner_id')::uuid is distinct from v_owner then
+    if not public.mf__perm(me, 'assign') then perform public.mf__err('담당자를 지정 · 변경할 권한이 없습니다.'); end if;
     select * into o from public.mf_staff where id = (p->>'owner_id')::uuid and status = 'active';
-    if o.id is null or not public.mf__see(me, o.id, o.hq_id, o.team_id) then perform public.mf__err('담당자를 변경할 수 없습니다.'); end if;
+    if o.id is null or not (me.role = 'admin' or (me.hq_id is not null and o.hq_id = me.hq_id)) then perform public.mf__err('담당자를 변경할 수 없습니다.'); end if;
     v_owner := o.id;
   end if;
   select * into o from public.mf_staff where id = v_owner;
@@ -592,6 +636,9 @@ begin
     select * into c from public.mf_consult where id = v_consult for update;
     if c.id is null or not public.mf__see(me, c.owner_id, c.hq_id, c.team_id) then perform public.mf__err('사전 상담을 찾지 못했습니다.'); end if;
     if c.funeral_id is not null and c.funeral_id is distinct from v_id then perform public.mf__err('이 가입증서는 이미 다른 장례와 연결되어 있습니다.'); end if;
+  end if;
+  if p->>'status' = 'settled' and f.status is distinct from 'settled' and not public.mf__perm(me, 'settle') then
+    perform public.mf__err('「정산 완료」로 바꿀 권한이 없습니다. 선임팀장이나 본부장에게 요청해 주십시오.');
   end if;
   if v_id is null then
     loop v_code := public.mf__code('MF-F-'); exit when not exists (select 1 from public.mf_funeral where case_no = v_code); end loop;
@@ -699,13 +746,15 @@ begin
   if v_id is not null then
     select * into g from public.mf_grave where id = v_id for update;
     if g.id is null or not public.mf__see(me, g.owner_id, g.hq_id, g.team_id) then perform public.mf__err('장지 상담을 찾지 못했습니다.'); end if;
+    if not public.mf__edit(me, g.owner_id, g.hq_id) then perform public.mf__err('이 장지 상담을 수정할 권한이 없습니다. 담당자나 본부장에게 요청해 주십시오.'); end if;
     v_owner := g.owner_id;
   else
     v_owner := me.id;
   end if;
-  if me.role in ('admin','head','leader') and nullif(p->>'owner_id','') is not null then
+  if nullif(p->>'owner_id','') is not null and (p->>'owner_id')::uuid is distinct from v_owner then
+    if not public.mf__perm(me, 'assign') then perform public.mf__err('담당자를 지정 · 변경할 권한이 없습니다.'); end if;
     select * into o from public.mf_staff where id = (p->>'owner_id')::uuid and status = 'active';
-    if o.id is null or not public.mf__see(me, o.id, o.hq_id, o.team_id) then perform public.mf__err('담당자를 변경할 수 없습니다.'); end if;
+    if o.id is null or not (me.role = 'admin' or (me.hq_id is not null and o.hq_id = me.hq_id)) then perform public.mf__err('담당자를 변경할 수 없습니다.'); end if;
     v_owner := o.id;
   end if;
   select * into o from public.mf_staff where id = v_owner;
@@ -773,7 +822,7 @@ begin
     'visit', (select count(*) from public.mf_grave g where public.mf__see(me, g.owner_id, g.hq_id, g.team_id) and g.status = 'visit'),
     'settled_m', (select count(*) from public.mf_funeral f where public.mf__see(me, f.owner_id, f.hq_id, f.team_id) and f.status = 'settled'
                    and (case when coalesce(f.data->>'payd','') ~ '^\d{4}-\d{2}-\d{2}$' then (f.data->>'payd')::date else (f.updated_at at time zone 'Asia/Seoul')::date end) >= d0),
-    'pending', case when me.role = 'admin' then (select count(*) from public.mf_staff where status = 'pending') else 0 end);
+    'pending', case when public.mf__perm(me, 'approve') then (select count(*) from public.mf_staff where status = 'pending') else 0 end);
 end $$;
 
 -- ── 회사 공통 설정 (직인 그림 등) ─────────────────────────────────────
@@ -781,15 +830,25 @@ create or replace function public.mf_settings() returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare me public.mf_staff := public.mf__me();
 begin
-  return coalesce((select jsonb_object_agg(key, value) from public.mf_setting where key in ('stamp','bank')), '{}'::jsonb);
+  return coalesce((select jsonb_object_agg(key, value) from public.mf_setting where key in ('stamp','bank')), '{}'::jsonb) || jsonb_build_object('perm', public.mf__perms());
 end $$;
 
 create or replace function public.mf_setting_set(p_key text, p_value text) returns void
 language plpgsql security definer set search_path = public as $$
-declare me public.mf_staff := public.mf__me();
+declare me public.mf_staff := public.mf__me(); j jsonb; clean jsonb := '{}'::jsonb; r text;
 begin
   if me.role <> 'admin' then perform public.mf__err('본사만 변경할 수 있습니다.'); end if;
-  if p_key not in ('stamp','bank') then perform public.mf__err('변경할 수 없는 설정입니다.'); end if;
+  if p_key not in ('stamp','bank','perm') then perform public.mf__err('변경할 수 없는 설정입니다.'); end if;
+  if p_key = 'perm' then
+    begin j := p_value::jsonb; exception when others then perform public.mf__err('권한 설정 형식이 올바르지 않습니다.'); end;
+    if jsonb_typeof(j) <> 'object' then perform public.mf__err('권한 설정 형식이 올바르지 않습니다.'); end if;
+    foreach r in array array['head','leader','member'] loop
+      clean := clean || jsonb_build_object(r, coalesce((select jsonb_object_agg(e.key, e.value)
+        from jsonb_each(case when jsonb_typeof(j->r) = 'object' then j->r else '{}'::jsonb end) e
+        where e.key in (select jsonb_object_keys(public.mf__perm_def()->'head')) and jsonb_typeof(e.value) = 'boolean'), '{}'::jsonb));
+    end loop;
+    p_value := clean::text;
+  end if;
   if p_key = 'stamp' and length(coalesce(p_value,'')) > 300000 then perform public.mf__err('이미지 용량이 너무 큽니다.'); end if;
   if p_key = 'stamp' and coalesce(p_value,'') <> '' and p_value !~ '^data:image/(png|jpeg);base64,' then perform public.mf__err('이미지 파일이 아닙니다.'); end if;
   if p_key = 'bank' and length(coalesce(p_value,'')) > 120 then perform public.mf__err('계좌 정보가 너무 깁니다.'); end if;
