@@ -2,7 +2,7 @@
 import psycopg2, json, uuid, sys
 DSN="host=/tmp/mfpg port=5499 user=postgres dbname=mf"
 cx=psycopg2.connect(DSN); cx.autocommit=True; cur=cx.cursor()
-cur.execute("truncate public.mf_log, public.mf_coupon restart identity cascade; delete from public.mf_funeral; delete from public.mf_consult; delete from auth.users; delete from public.mf_team; delete from public.mf_hq;")
+cur.execute("truncate public.mf_log, public.mf_coupon restart identity cascade; delete from public.mf_grave; delete from public.mf_funeral; delete from public.mf_consult; delete from auth.users; delete from public.mf_team; delete from public.mf_hq;")
 def signup(name, phone, wish=''):
     cur.execute("insert into auth.users(email, encrypted_password, raw_user_meta_data) values (%s, extensions.crypt('pw12345678', extensions.gen_salt('bf')), %s) returning id",
                 (phone+'@staff.myfuneral.co.kr', json.dumps({'name':name,'phone':phone,'wish':wish})))
@@ -34,7 +34,7 @@ call(h1,'mf_save_hq',None,'몰래본부',True, expect_err='본사 승인')
 call(boss,'mf_staff_set',h1,'head','active',A,None); call(boss,'mf_staff_set',l1,'leader','active',None,A1)
 call(boss,'mf_staff_set',m1,'member','active',None,A1); call(boss,'mf_staff_set',l2,'leader','active',None,B1)
 call(boss,'mf_staff_set',h2,'head','active',B,None)
-call(boss,'mf_staff_set',m1,'member','active',None,None, expect_err='팀을 골라'); ok('팀원은 팀 필수')
+call(boss,'mf_staff_set',m1,'member','active',None,None, expect_err='팀을 선택'); ok('팀원은 팀 필수')
 call(h1,'mf_staff_set',m1,'member','stopped',None,A1, expect_err='본사만'); ok('본부장은 승인 못 함')
 call(boss,'mf_staff_set',boss,'member','active',None,A1, expect_err='본사 계정이 하나는'); ok('마지막 본사 못 내림')
 org=call(m1,'mf_org'); assert len(org)==2; ok('본부 · 팀 목록')
@@ -51,6 +51,20 @@ ok('상담 보는 범위: 팀원 · 팀장 · 본부장 · 본사 보임, 다른
 call(l2,'mf_consult_get',c['id'], expect_err='찾지 못'); ok('다른 본부 팀장은 상담 열기 막힘')
 f=call(l1,'mf_find','9999'); assert len(f)==1 and f[0]['kind']=='consult'; ok('가입자 찾기 (전화 뒷자리)')
 assert call(l2,'mf_find','홍길동')==[]; ok('다른 본부는 찾기에 안 나옴')
+# 장지 상담 (2026-12-09)
+gv=call(m1,'mf_grave_save',{'client_name':'최수진','client_phone':'010-2345-6789','consult_id':c['id'],'kind':'bong','visit_on':'2026-12-13','status':'visit','consent':True,'data':{'region':'경기 남부','budget':'500만 원 이하','count':'two'}})
+assert gv['grave_no'].startswith('MF-J-') and gv['cert_no']==c['cert_no'] and gv['data']['region']=='경기 남부' and gv['visit_on']=='2026-12-13'; ok('장지 상담 저장 · 사전 상담 연결 '+gv['grave_no'])
+call(m1,'mf_grave_save',{'client_name':'무동의','consent':False}, expect_err='동의'); ok('장지 상담도 동의 없으면 저장 안 됨')
+call(l2,'mf_grave_save',{'client_name':'남','consult_id':c['id'],'consent':True}, expect_err='사전 상담'); ok('다른 본부 상담에는 연결 못 함')
+for who,exp in [(m1,1),(l1,1),(h1,1),(boss,1),(l2,0),(h2,0)]:
+    n=len(call(who,'mf_grave_list','','',50,None)); assert n==exp,(who,n)
+ok('장지 상담 보는 범위: 팀원 · 팀장 · 본부장 · 본사 보임, 다른 본부 안 보임')
+assert len(call(m1,'mf_grave_list','','',50,c['id']))==1 and len(call(m1,'mf_grave_list','경기','visit',50,None))==1; ok('장지 상담 목록 · 상담별 · 지역 찾기')
+call(l2,'mf_grave_get',gv['id'], expect_err='찾지 못'); ok('다른 본부는 장지 상담 열기 막힘')
+gv2=call(l1,'mf_grave_save',{'id':gv['id'],'client_name':'최수진','kind':'tree','status':'done','consent':True}); assert gv2['kind']=='tree' and gv2['status']=='done' and gv2['consult_id'] is None; ok('장지 상담 수정 (팀장)')
+assert len(call(m1,'mf_log_list','grave:%d'%gv['id']))==2 and call(l2,'mf_log_list','grave:%d'%gv['id'])==[]; ok('장지 상담 기록 · 다른 본부는 기록도 안 보임')
+d=call(boss,'mf_dash'); assert d['grave_m']==1 and d['pending']==1 and d['consult_m']>=1, d; ok('대시보드 숫자 '+json.dumps(d,ensure_ascii=False))
+assert call(l2,'mf_dash')['grave_m']==0; ok('대시보드 숫자도 보는 범위 안에서만')
 # 할인권
 g=call(l2,'mf_coupon_get','mf-261120-abcd'); assert g['found'] and g['status']=='registered' and g['client_name']=='홍○○' and not g['visible']; ok('다른 본부도 할인권 상태 조회 (이름 가림)')
 g=call(l2,'mf_coupon_get','MF-261120-ABCI'); assert not g['found'] and not g['format_ok']; ok('I 는 쓰지 않는 글자 → 형식 틀림')
@@ -78,10 +92,10 @@ call(h1,'mf_staff_reset_pw',l2, expect_err='초기화할 수 없는'); ok('본�
 lg=call(m1,'mf_log_list','funeral:'+str(fu['id'])); assert len(lg)>=2; ok('누가 언제 기록 %d줄'%len(lg))
 # 표 직접 읽기 · 아무나 부르기 막힘
 c2=cx.cursor()
-for sql,role in [("select * from public.mf_consult",'authenticated'),("select public.mf_org()",'anon'),("select public.mf__me()",'authenticated'),("select public.mf_set_admin('1')",'authenticated')]:
+for sql,role in [("select * from public.mf_consult",'authenticated'),("select * from public.mf_grave",'authenticated'),("select public.mf_org()",'anon'),("select public.mf__me()",'authenticated'),("select public.mf_set_admin('1')",'authenticated')]:
     try:
         c2.execute("begin"); c2.execute(f"set local role {role}"); c2.execute(sql); print('  !! 막혀야 함:',sql); sys.exit(1)
     except psycopg2.Error as e: c2.execute("rollback")
 ok('표 직접 읽기 · 도움 함수 · 본사 지정 함수는 앱에서 못 부름')
-cur.execute("update public.mf_staff set status='stopped' where id=%s",(l2,)); call(l2,'mf_org', expect_err='멈춘'); ok('정지된 계정 막힘')
+cur.execute("update public.mf_staff set status='stopped' where id=%s",(l2,)); call(l2,'mf_org', expect_err='중지된'); ok('정지된 계정 막힘')
 print('모두 통과')

@@ -36,7 +36,7 @@ async def main():
         await boss.goto(U); await shot(boss,'01_login')
         await join(boss,'김대표','010-1111-2222'); await shot(boss,'02_wait')
         print(' ', sql("select public.mf_set_admin('01011112222')"))
-        await boss.click('#w-re'); await boss.wait_for_selector('.hello'); await shot(boss,'03_home_admin_empty')
+        await boss.click('#w-re'); await boss.wait_for_selector('.dash-h'); await shot(boss,'03_home_admin_empty')
         # 본부 · 팀
         await boss.goto(U+'#/a/org'); await boss.wait_for_selector('#ah')
         for hq in ['서울본부','부산본부']:
@@ -66,7 +66,7 @@ async def main():
         await boss.click('.sheet [data-ok]'); print('  ', await toast(boss)); await boss.wait_for_timeout(600)
         await boss.goto(U+'#/a/staff'); await boss.wait_for_selector('[data-sid]'); await shot(boss,'08_admin_staff')
         # 팀원: 사전 상담
-        await mem.click('#w-re'); await mem.wait_for_selector('.hello'); await shot(mem,'09_home_member')
+        await mem.click('#w-re'); await mem.wait_for_selector('.dash-h'); await shot(mem,'09_home_member')
         await mem.goto(U+'#/c/new'); await mem.wait_for_selector('#c-nm')
         await mem.fill('#c-nm','홍길동'); await mem.fill('#c-ph','01098765432'); await mem.fill('#c-tg','김영희'); await mem.fill('#c-rl','어머니')
         await mem.click('[data-pr=fam]'); await mem.check('[data-d=sup]'); await mem.check('[data-d=cp]'); await mem.fill('[data-cpno]','mf-261120-abcd'); await mem.click('[data-cpchk]'); await mem.wait_for_selector('[data-cpres] .cpres')
@@ -79,6 +79,19 @@ async def main():
         await mem.click('#b-copy'); await mem.wait_for_timeout(300); print('  문자 글 첫 줄:', (await mem.evaluate('navigator.clipboard.readText()')).split('\n')[0])
         async with mem.expect_download() as d: await mem.click('#b-img')
         dl=await d.value; await dl.save_as(OUT+'/12_cert.png')
+        # 장지 상담 (상담 상세에서 작성 · 2026-12-09)
+        cid0=mem.url.split('#/c/')[1].split('?')[0]
+        await mem.click('a[href^="#/g/new?c="]'); await mem.wait_for_selector('#g-nm'); await mem.wait_for_timeout(500)
+        print('  장지 상담 · 채워진 성함:', await mem.input_value('#g-nm'), '· 연결:', await mem.input_value('#g-cs'))
+        await mem.click('[data-gk=bong]'); await mem.fill('#g-rg','경기 남부 (수원 · 용인)'); await mem.select_option('#g-bd','300만 ~ 500만 원'); await mem.click('[data-gc=two]')
+        await mem.fill('#g-vd','2026-12-13'); await mem.fill('#g-vt','오후 2시'); await mem.fill('#g-mm','부부단 희망 · 종교 없음')
+        await mem.click('#gf button[type=submit]'); print('  ', await mem.inner_text('#g-err'))
+        await mem.check('#g-ok'); await mem.click('#gf button[type=submit]'); print('  ', await toast(mem))
+        await mem.wait_for_selector('#g-copy'); await mem.wait_for_timeout(400); await shot(mem,'11b_grave_view')
+        await mem.click('#g-copy'); await mem.wait_for_timeout(300); print('  장지 안내 글:', ' / '.join((await mem.evaluate('navigator.clipboard.readText()')).split('\n')[:5]))
+        await mem.goto(U+'#/g'); await mem.wait_for_selector('#gl .li'); await shot(mem,'11c_grave_list')
+        await mem.click('.mbtn'); await mem.wait_for_timeout(500); await shot(mem,'11d_menu_open'); await mem.keyboard.press('Escape'); await mem.wait_for_timeout(400)
+        await mem.goto(U+'#/c/'+cid0); await mem.wait_for_selector('#c-gr .li'); await mem.wait_for_selector('#cv'); await mem.wait_for_timeout(800)
         # 장례 접수 (상담에서 이어 가기)
         await mem.click('a[href^="#/f/new?from="]'); await mem.wait_for_selector('#f-dn')
         await mem.fill('#f-cr','장남'); await mem.fill('#f-hl','서울대학교병원 장례식장'); await mem.fill('#f-rm','특3호'); await mem.fill('#f-cm','서울시립승화원'); await mem.click('[data-io=관내]')
@@ -94,14 +107,14 @@ async def main():
         # 가입자 찾기
         await mem.goto(U); await mem.fill('#q','5432'); await mem.wait_for_selector('#found .li'); await shot(mem,'17_home_find')
         # 본부장: 승인 뒤 로그인해서 같은 본부 기록 보임
-        await head.click('#w-re'); await head.wait_for_selector('.hello'); await head.goto(U+'#/f'); await head.wait_for_selector('#fl .li, #fl .empty'); n=await head.locator('#fl .li').count(); print('  본부장 장례 목록', n, '건')
+        await head.click('#w-re'); await head.wait_for_selector('.dash-h'); await head.goto(U+'#/f'); await head.wait_for_selector('#fl .li, #fl .empty'); n=await head.locator('#fl .li').count(); print('  본부장 장례 목록', n, '건')
         # 내 정보 · 관리 탭(본부장)
         await head.goto(U+'#/me'); await head.wait_for_selector('#m-out'); await shot(head,'18_me')
         await head.goto(U+'#/a/staff'); await head.wait_for_timeout(800); await shot(head,'19_head_staff')
         # 본사: 회사 설정(직인)
         await boss.goto(U+'#/a/set'); await boss.wait_for_selector('#stf'); await boss.set_input_files('#stf','/tmp/stamp.png'); print('  ', await toast(boss)); await boss.wait_for_timeout(600); await shot(boss,'20_admin_settings')
         # PC 화면
-        cp,pc=await ctx_for(b, mobile=False); await login(pc,'01011112222'); await pc.wait_for_selector('.hello'); await shot(pc,'21_pc_home')
+        cp,pc=await ctx_for(b, mobile=False); await login(pc,'01011112222'); await pc.wait_for_selector('.dash-h'); await shot(pc,'21_pc_home')
         cid=sql("select id from public.mf_consult limit 1"); await pc.goto(U+'#/c/'+cid); await pc.wait_for_selector('#cv'); await pc.wait_for_timeout(1500); await shot(pc,'22_pc_consult')
         fid=sql("select id from public.mf_funeral limit 1"); await pc.goto(U+'#/f/'+fid+'/edit'); await pc.wait_for_selector('#f-save'); await shot(pc,'23_pc_funeral_edit')
         print('  페이지 오류:', ERRS)

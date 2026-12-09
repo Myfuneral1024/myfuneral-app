@@ -3,7 +3,7 @@
 -- 수파베이스 → SQL Editor 에 이 파일 전체를 붙여 넣고 Run.
 -- 여러 번 실행해도 됩니다 (이미 있는 것은 그대로 두고, 함수만 새로 고칩니다).
 --
--- 표: mf_hq(본부) · mf_team(팀) · mf_staff(직원) · mf_consult(사전 상담 · 가입증서)
+-- 표: mf_hq(본부) · mf_team(팀) · mf_staff(직원) · mf_consult(사전 상담 · 가입증서) · mf_grave(장지 상담, 2026-12-09)
 --     mf_coupon(할인권) · mf_funeral(장례 행사) · mf_setting(직인 등) · mf_log(누가 언제 무엇을)
 -- 앱은 표를 직접 읽지 못하고, 아래 mf_ 함수로만 읽고 씁니다 (보는 범위를 함수가 지킴).
 -- 보는 범위: 본사(admin) 전체 · 본부장(head) 자기 본부 · 팀장(leader) 자기 팀 · 팀원(member) 자기 것
@@ -113,6 +113,33 @@ create table if not exists public.mf_log (
   target text not null default '',
   detail jsonb not null default '{}'::jsonb
 );
+-- 장지 상담 (2026-12-09 · 사전 상담 하위 메뉴) : 모실 곳(봉안당 · 수목장 · 자연장 · 묘지 · 해양장)을 미리 정해 두는 상담
+create table if not exists public.mf_grave (
+  id bigint generated always as identity primary key,
+  grave_no text not null unique,
+  consult_id bigint references public.mf_consult(id),
+  owner_id uuid not null references public.mf_staff(id),
+  hq_id bigint references public.mf_hq(id),
+  team_id bigint references public.mf_team(id),
+  client_name text not null,
+  client_phone text not null default '',
+  target_name text not null default '',
+  relation text not null default '',
+  kind text not null default 'und' check (kind in ('bong','tree','flat','sea','und')),
+  status text not null default 'open' check (status in ('open','visit','done','cancel')),
+  visit_on date,
+  data jsonb not null default '{}'::jsonb,
+  memo text not null default '',
+  consent boolean not null default false,
+  consent_at timestamptz,
+  created_by uuid,
+  created_at timestamptz not null default now(),
+  updated_by uuid,
+  updated_at timestamptz not null default now()
+);
+create index if not exists mf_grave_owner on public.mf_grave(owner_id);
+create index if not exists mf_grave_hq on public.mf_grave(hq_id, team_id);
+create index if not exists mf_grave_consult on public.mf_grave(consult_id);
 create index if not exists mf_consult_owner on public.mf_consult(owner_id);
 create index if not exists mf_consult_hq on public.mf_consult(hq_id, team_id);
 create index if not exists mf_funeral_owner on public.mf_funeral(owner_id);
@@ -128,6 +155,8 @@ alter table public.mf_funeral enable row level security;
 alter table public.mf_coupon enable row level security;
 alter table public.mf_log enable row level security;
 alter table public.mf_setting enable row level security;
+alter table public.mf_grave enable row level security;
+revoke all on public.mf_grave from anon, authenticated;
 revoke all on public.mf_hq, public.mf_team, public.mf_staff, public.mf_consult, public.mf_funeral, public.mf_coupon, public.mf_log, public.mf_setting from anon, authenticated;
 
 -- ── 가입하면 직원 줄을 「승인 대기」로 만든다 ──────────────────────────
@@ -154,9 +183,9 @@ language plpgsql stable security definer set search_path = public as $$
 declare s public.mf_staff;
 begin
   select * into s from public.mf_staff where id = auth.uid();
-  if s.id is null then perform public.mf__err('로그인이 필요해요.'); end if;
-  if s.status = 'pending' then perform public.mf__err('본사 승인을 기다리고 있어요.'); end if;
-  if s.status = 'stopped' then perform public.mf__err('사용이 멈춘 계정이에요. 본사에 문의해 주세요.'); end if;
+  if s.id is null then perform public.mf__err('로그인이 필요합니다.'); end if;
+  if s.status = 'pending' then perform public.mf__err('본사 승인을 기다리고 있습니다.'); end if;
+  if s.status = 'stopped' then perform public.mf__err('사용이 중지된 계정입니다. 본사에 문의해 주십시오.'); end if;
   return s;
 end $$;
 
@@ -206,7 +235,7 @@ create or replace function public.mf_set_my_name(p_name text) returns void
 language plpgsql security definer set search_path = public as $$
 declare me public.mf_staff := public.mf__me();
 begin
-  if length(trim(coalesce(p_name,''))) = 0 then perform public.mf__err('이름을 넣어 주세요.'); end if;
+  if length(trim(coalesce(p_name,''))) = 0 then perform public.mf__err('이름을 입력해 주십시오.'); end if;
   update public.mf_staff set name = left(trim(p_name),40) where id = me.id;
 end $$;
 
@@ -215,8 +244,8 @@ language plpgsql security definer set search_path = public, extensions as $$
 declare s public.mf_staff;
 begin
   select * into s from public.mf_staff where id = auth.uid();
-  if s.id is null or s.status = 'stopped' then perform public.mf__err('로그인이 필요해요.'); end if;
-  if length(coalesce(p_new,'')) < 8 then perform public.mf__err('비밀번호는 8자 이상으로 정해 주세요.'); end if;
+  if s.id is null or s.status = 'stopped' then perform public.mf__err('로그인이 필요합니다.'); end if;
+  if length(coalesce(p_new,'')) < 8 then perform public.mf__err('비밀번호는 8자 이상으로 설정해 주십시오.'); end if;
   update auth.users set encrypted_password = extensions.crypt(p_new, extensions.gen_salt('bf')), updated_at = now() where id = s.id;
   update public.mf_staff set must_change_pw = false where id = s.id;
   perform public.mf__log('비밀번호 바꿈', 'staff:'||s.id, '{}'::jsonb);
@@ -239,9 +268,9 @@ create or replace function public.mf_save_hq(p_id bigint, p_name text, p_active 
 language plpgsql security definer set search_path = public as $$
 declare me public.mf_staff := public.mf__me(); v bigint;
 begin
-  if me.role <> 'admin' then perform public.mf__err('본사만 본부를 만들 수 있어요.'); end if;
-  if length(trim(coalesce(p_name,''))) = 0 then perform public.mf__err('본부 이름을 넣어 주세요.'); end if;
-  if exists (select 1 from public.mf_hq where name = trim(p_name) and id is distinct from p_id) then perform public.mf__err('같은 이름의 본부가 있어요.'); end if;
+  if me.role <> 'admin' then perform public.mf__err('본부 등록은 본사만 할 수 있습니다.'); end if;
+  if length(trim(coalesce(p_name,''))) = 0 then perform public.mf__err('본부 이름을 입력해 주십시오.'); end if;
+  if exists (select 1 from public.mf_hq where name = trim(p_name) and id is distinct from p_id) then perform public.mf__err('같은 이름의 본부가 이미 있습니다.'); end if;
   if p_id is null then
     insert into public.mf_hq(name, active) values (trim(p_name), coalesce(p_active,true)) returning id into v;
   else
@@ -255,10 +284,10 @@ create or replace function public.mf_save_team(p_id bigint, p_hq bigint, p_name 
 language plpgsql security definer set search_path = public as $$
 declare me public.mf_staff := public.mf__me(); v bigint;
 begin
-  if me.role <> 'admin' then perform public.mf__err('본사만 팀을 만들 수 있어요.'); end if;
-  if length(trim(coalesce(p_name,''))) = 0 then perform public.mf__err('팀 이름을 넣어 주세요.'); end if;
-  if not exists (select 1 from public.mf_hq where id = p_hq) then perform public.mf__err('본부를 골라 주세요.'); end if;
-  if exists (select 1 from public.mf_team where hq_id = p_hq and name = trim(p_name) and id is distinct from p_id) then perform public.mf__err('이 본부에 같은 이름의 팀이 있어요.'); end if;
+  if me.role <> 'admin' then perform public.mf__err('팀 등록은 본사만 할 수 있습니다.'); end if;
+  if length(trim(coalesce(p_name,''))) = 0 then perform public.mf__err('팀 이름을 입력해 주십시오.'); end if;
+  if not exists (select 1 from public.mf_hq where id = p_hq) then perform public.mf__err('본부를 선택해 주십시오.'); end if;
+  if exists (select 1 from public.mf_team where hq_id = p_hq and name = trim(p_name) and id is distinct from p_id) then perform public.mf__err('이 본부에 같은 이름의 팀이 이미 있습니다.'); end if;
   if p_id is null then
     insert into public.mf_team(hq_id, name, active) values (p_hq, trim(p_name), coalesce(p_active,true)) returning id into v;
   else
@@ -289,21 +318,21 @@ create or replace function public.mf_staff_set(p_id uuid, p_role text, p_status 
 language plpgsql security definer set search_path = public as $$
 declare me public.mf_staff := public.mf__me(); old public.mf_staff; v_hq bigint := p_hq;
 begin
-  if me.role <> 'admin' then perform public.mf__err('본사만 직원 승인 · 역할을 정할 수 있어요.'); end if;
+  if me.role <> 'admin' then perform public.mf__err('직원 승인 · 역할 지정은 본사만 할 수 있습니다.'); end if;
   select * into old from public.mf_staff where id = p_id;
-  if old.id is null then perform public.mf__err('직원을 찾지 못했어요.'); end if;
-  if p_role not in ('admin','head','leader','member') then perform public.mf__err('역할을 골라 주세요.'); end if;
-  if p_status not in ('pending','active','stopped') then perform public.mf__err('상태를 골라 주세요.'); end if;
+  if old.id is null then perform public.mf__err('직원을 찾지 못했습니다.'); end if;
+  if p_role not in ('admin','head','leader','member') then perform public.mf__err('역할을 선택해 주십시오.'); end if;
+  if p_status not in ('pending','active','stopped') then perform public.mf__err('상태를 선택해 주십시오.'); end if;
   if p_team is not null then
     select hq_id into v_hq from public.mf_team where id = p_team;
-    if v_hq is null then perform public.mf__err('팀을 찾지 못했어요.'); end if;
+    if v_hq is null then perform public.mf__err('팀을 찾지 못했습니다.'); end if;
   end if;
-  if p_status = 'active' and p_role = 'head' and v_hq is null then perform public.mf__err('본부장은 본부를 골라 주세요.'); end if;
-  if p_status = 'active' and p_role in ('leader','member') and p_team is null then perform public.mf__err('팀장 · 팀원은 팀을 골라 주세요.'); end if;
-  if p_id = me.id and p_status <> 'active' then perform public.mf__err('내 계정은 정지할 수 없어요.'); end if;
+  if p_status = 'active' and p_role = 'head' and v_hq is null then perform public.mf__err('본부장은 본부를 선택해 주십시오.'); end if;
+  if p_status = 'active' and p_role in ('leader','member') and p_team is null then perform public.mf__err('팀장 · 팀원은 팀을 선택해 주십시오.'); end if;
+  if p_id = me.id and p_status <> 'active' then perform public.mf__err('본인 계정은 사용 중지할 수 없습니다.'); end if;
   if old.role = 'admin' and old.status = 'active' and (p_role <> 'admin' or p_status <> 'active')
      and (select count(*) from public.mf_staff where role = 'admin' and status = 'active') <= 1 then
-    perform public.mf__err('본사 계정이 하나는 있어야 해요.');
+    perform public.mf__err('본사 계정이 하나는 있어야 합니다.');
   end if;
   update public.mf_staff set role = p_role, status = p_status,
     hq_id = v_hq,
@@ -321,9 +350,9 @@ language plpgsql security definer set search_path = public, extensions as $$
 declare me public.mf_staff := public.mf__me(); t public.mf_staff; pw text;
 begin
   select * into t from public.mf_staff where id = p_id;
-  if t.id is null then perform public.mf__err('직원을 찾지 못했어요.'); end if;
+  if t.id is null then perform public.mf__err('직원을 찾지 못했습니다.'); end if;
   if not (me.role = 'admin' or (me.role = 'head' and t.hq_id = me.hq_id and t.role in ('leader','member'))) then
-    perform public.mf__err('비밀번호를 초기화할 수 없는 직원이에요.');
+    perform public.mf__err('비밀번호를 초기화할 수 없는 직원입니다.');
   end if;
   pw := lpad((floor(random()*1000000))::int::text, 6, '0') || 'mf';
   update auth.users set encrypted_password = extensions.crypt(pw, extensions.gen_salt('bf')), updated_at = now() where id = p_id;
@@ -346,16 +375,16 @@ create or replace function public.mf__coupon_hold(me public.mf_staff, p_code tex
 language plpgsql security definer set search_path = public as $$
 declare cp public.mf_coupon;
 begin
-  if p_code !~ '^MF-[0-9]{6}-[A-HJ-NP-Z2-9]{4}$' then perform public.mf__err('할인권 번호 「'||p_code||'」가 맞지 않아요. MF-숫자6자리-글자4자리예요.'); end if;
+  if p_code !~ '^MF-[0-9]{6}-[A-HJ-NP-Z2-9]{4}$' then perform public.mf__err('할인권 번호 「'||p_code||'」의 형식이 올바르지 않습니다. MF-숫자 6자리-영문 4자리 형식입니다.'); end if;
   select * into cp from public.mf_coupon where code = p_code for update;
   if cp.code is null then
     insert into public.mf_coupon(code, client_name, client_phone, consult_id, owner_id, hq_id, team_id, registered_by)
     values (p_code, coalesce(p_name,''), coalesce(p_phone,''), p_consult, p_owner, p_hq, p_team, me.id);
     perform public.mf__log('할인권 등록', 'coupon:'||p_code, jsonb_build_object('consult', p_consult));
-  elsif cp.status = 'void' then perform public.mf__err('할인권 '||p_code||'은 무효 처리된 번호예요.');
-  elsif cp.status = 'used' then perform public.mf__err('할인권 '||p_code||'은 이미 장례에 쓰였어요.');
+  elsif cp.status = 'void' then perform public.mf__err('할인권 '||p_code||'은 무효 처리된 번호입니다.');
+  elsif cp.status = 'used' then perform public.mf__err('할인권 '||p_code||'은 이미 장례에 사용되었습니다.');
   elsif cp.consult_id is not null and p_consult is not null and cp.consult_id <> p_consult then
-    perform public.mf__err('할인권 '||p_code||'은 다른 상담(증서)에 등록돼 있어요.');
+    perform public.mf__err('할인권 '||p_code||'은 다른 상담(증서)에 등록되어 있습니다.');
   elsif cp.consult_id is null and p_consult is not null then
     update public.mf_coupon set consult_id = p_consult where code = p_code;
   end if;
@@ -366,20 +395,20 @@ language plpgsql security definer set search_path = public as $$
 declare me public.mf_staff := public.mf__me(); c public.mf_consult; v_id bigint := nullif(p->>'id','')::bigint;
         v_owner uuid; o public.mf_staff; d jsonb; v_code text;
 begin
-  if length(trim(coalesce(p->>'client_name',''))) = 0 then perform public.mf__err('가입하신 분 성함을 넣어 주세요.'); end if;
-  if coalesce((p->>'consent')::boolean, false) is not true then perform public.mf__err('개인정보 수집 · 이용 동의를 받으셨는지 체크해 주세요.'); end if;
-  if coalesce(p->>'product','und') not in ('nob','fam','und') then perform public.mf__err('상품을 골라 주세요.'); end if;
-  if jsonb_typeof(coalesce(p->'discounts','[]'::jsonb)) <> 'array' then perform public.mf__err('할인 내역이 맞지 않아요.'); end if;
+  if length(trim(coalesce(p->>'client_name',''))) = 0 then perform public.mf__err('가입하신 분 성함을 입력해 주십시오.'); end if;
+  if coalesce((p->>'consent')::boolean, false) is not true then perform public.mf__err('개인정보 수집 · 이용 동의 여부를 확인해 주십시오.'); end if;
+  if coalesce(p->>'product','und') not in ('nob','fam','und') then perform public.mf__err('상품을 선택해 주십시오.'); end if;
+  if jsonb_typeof(coalesce(p->'discounts','[]'::jsonb)) <> 'array' then perform public.mf__err('할인 내역 형식이 올바르지 않습니다.'); end if;
   if v_id is not null then
     select * into c from public.mf_consult where id = v_id for update;
-    if c.id is null or not public.mf__see(me, c.owner_id, c.hq_id, c.team_id) then perform public.mf__err('상담을 찾지 못했어요.'); end if;
+    if c.id is null or not public.mf__see(me, c.owner_id, c.hq_id, c.team_id) then perform public.mf__err('상담을 찾지 못했습니다.'); end if;
     v_owner := c.owner_id;
   else
     v_owner := me.id;
   end if;
   if me.role in ('admin','head','leader') and nullif(p->>'owner_id','') is not null then
     select * into o from public.mf_staff where id = (p->>'owner_id')::uuid and status = 'active';
-    if o.id is null or not public.mf__see(me, o.id, o.hq_id, o.team_id) then perform public.mf__err('담당자를 바꿀 수 없어요.'); end if;
+    if o.id is null or not public.mf__see(me, o.id, o.hq_id, o.team_id) then perform public.mf__err('담당자를 변경할 수 없습니다.'); end if;
     v_owner := o.id;
   end if;
   select * into o from public.mf_staff where id = v_owner;
@@ -416,7 +445,7 @@ language plpgsql stable security definer set search_path = public as $$
 declare me public.mf_staff := public.mf__me(); c public.mf_consult;
 begin
   select * into c from public.mf_consult where id = p_id;
-  if c.id is null or not public.mf__see(me, c.owner_id, c.hq_id, c.team_id) then perform public.mf__err('상담을 찾지 못했어요.'); end if;
+  if c.id is null or not public.mf__see(me, c.owner_id, c.hq_id, c.team_id) then perform public.mf__err('상담을 찾지 못했습니다.'); end if;
   return public.mf__consult_json(c);
 end $$;
 
@@ -493,7 +522,7 @@ create or replace function public.mf_coupon_register(p_code text, p_name text, p
 language plpgsql security definer set search_path = public as $$
 declare me public.mf_staff := public.mf__me(); v_code text := upper(trim(coalesce(p_code,'')));
 begin
-  if exists (select 1 from public.mf_coupon c where c.code = v_code) then perform public.mf__err('이미 등록된 할인권이에요. 조회해서 상태를 봐 주세요.'); end if;
+  if exists (select 1 from public.mf_coupon c where c.code = v_code) then perform public.mf__err('이미 등록된 할인권입니다. 조회하여 상태를 확인해 주십시오.'); end if;
   perform public.mf__coupon_hold(me, v_code, left(coalesce(p_name,''),40), left(coalesce(p_phone,''),20), null, me.id, me.hq_id, me.team_id);
   return public.mf_coupon_get(v_code);
 end $$;
@@ -502,12 +531,12 @@ create or replace function public.mf_coupon_void(p_code text, p_reason text) ret
 language plpgsql security definer set search_path = public as $$
 declare me public.mf_staff := public.mf__me(); v_code text := upper(trim(coalesce(p_code,''))); cp public.mf_coupon;
 begin
-  if me.role <> 'admin' then perform public.mf__err('본사만 무효로 할 수 있어요.'); end if;
-  if v_code !~ '^MF-[0-9]{6}-[A-HJ-NP-Z2-9]{4}$' then perform public.mf__err('할인권 번호가 맞지 않아요.'); end if;
+  if me.role <> 'admin' then perform public.mf__err('무효 처리는 본사만 할 수 있습니다.'); end if;
+  if v_code !~ '^MF-[0-9]{6}-[A-HJ-NP-Z2-9]{4}$' then perform public.mf__err('할인권 번호 형식이 올바르지 않습니다.'); end if;
   select * into cp from public.mf_coupon c where c.code = v_code for update;
   if cp.code is null then
     insert into public.mf_coupon(code, status, registered_by, void_by, void_at, void_reason) values (v_code, 'void', me.id, me.id, now(), left(coalesce(p_reason,''),120));
-  elsif cp.status = 'used' then perform public.mf__err('장례에 쓰인 할인권은 장례 기록에서 먼저 빼 주세요.');
+  elsif cp.status = 'used' then perform public.mf__err('장례에 사용된 할인권은 장례 기록에서 먼저 삭제해 주십시오.');
   else
     update public.mf_coupon c set status = 'void', void_by = me.id, void_at = now(), void_reason = left(coalesce(p_reason,''),120) where c.code = v_code;
   end if;
@@ -543,27 +572,27 @@ declare me public.mf_staff := public.mf__me(); f public.mf_funeral; v_id bigint 
         v_owner uuid; v_consult bigint := nullif(p->>'consult_id','')::bigint; c public.mf_consult; v_data jsonb := coalesce(p->'data','{}'::jsonb);
         v_code text; codes text[]; cp public.mf_coupon;
 begin
-  if jsonb_typeof(v_data) <> 'object' then perform public.mf__err('장례 기록 모양이 맞지 않아요.'); end if;
+  if jsonb_typeof(v_data) <> 'object' then perform public.mf__err('장례 기록 형식이 올바르지 않습니다.'); end if;
   if length(trim(coalesce(p->>'deceased_name',''))) = 0 and length(trim(coalesce(p->>'chief_name',''))) = 0 then
-    perform public.mf__err('고인 성함이나 상주 성함을 넣어 주세요.');
+    perform public.mf__err('고인 또는 상주 성함을 입력해 주십시오.');
   end if;
   if v_id is not null then
     select * into f from public.mf_funeral where id = v_id for update;
-    if f.id is null or not public.mf__see(me, f.owner_id, f.hq_id, f.team_id) then perform public.mf__err('장례 기록을 찾지 못했어요.'); end if;
+    if f.id is null or not public.mf__see(me, f.owner_id, f.hq_id, f.team_id) then perform public.mf__err('장례 기록을 찾지 못했습니다.'); end if;
     v_owner := f.owner_id;
   else
     v_owner := me.id;
   end if;
   if me.role in ('admin','head','leader') and nullif(p->>'owner_id','') is not null then
     select * into o from public.mf_staff where id = (p->>'owner_id')::uuid and status = 'active';
-    if o.id is null or not public.mf__see(me, o.id, o.hq_id, o.team_id) then perform public.mf__err('담당자를 바꿀 수 없어요.'); end if;
+    if o.id is null or not public.mf__see(me, o.id, o.hq_id, o.team_id) then perform public.mf__err('담당자를 변경할 수 없습니다.'); end if;
     v_owner := o.id;
   end if;
   select * into o from public.mf_staff where id = v_owner;
   if v_consult is not null then
     select * into c from public.mf_consult where id = v_consult for update;
-    if c.id is null or not public.mf__see(me, c.owner_id, c.hq_id, c.team_id) then perform public.mf__err('사전 상담을 찾지 못했어요.'); end if;
-    if c.funeral_id is not null and c.funeral_id is distinct from v_id then perform public.mf__err('이 가입증서는 이미 다른 장례에 이어졌어요.'); end if;
+    if c.id is null or not public.mf__see(me, c.owner_id, c.hq_id, c.team_id) then perform public.mf__err('사전 상담을 찾지 못했습니다.'); end if;
+    if c.funeral_id is not null and c.funeral_id is distinct from v_id then perform public.mf__err('이 가입증서는 이미 다른 장례와 연결되어 있습니다.'); end if;
   end if;
   if v_id is null then
     loop v_code := public.mf__code('MF-F-'); exit when not exists (select 1 from public.mf_funeral where case_no = v_code); end loop;
@@ -586,7 +615,7 @@ begin
   -- 할인권: 이 장례의 번호는 「쓰임」, 빠진 번호는 다시 「등록」으로 (장례 한 번에 한 장)
   select coalesce(array_agg(distinct upper(trim(x->>'code'))), array[]::text[]) into codes
     from jsonb_array_elements(coalesce(v_data->'discounts','[]'::jsonb)) x where x->>'kind' = 'cp' and coalesce(x->>'code','') <> '';
-  if array_length(codes,1) > 1 then perform public.mf__err('할인권은 장례 한 번에 한 장만 쓸 수 있어요.'); end if;
+  if array_length(codes,1) > 1 then perform public.mf__err('할인권은 장례 한 건에 한 장만 사용할 수 있습니다.'); end if;
   update public.mf_coupon cc set status = 'registered', funeral_id = null, used_by = null, used_at = null
     where cc.funeral_id = f.id and cc.status = 'used' and not (cc.code = any(codes));
   foreach v_code in array codes loop
@@ -606,7 +635,7 @@ language plpgsql stable security definer set search_path = public as $$
 declare me public.mf_staff := public.mf__me(); f public.mf_funeral;
 begin
   select * into f from public.mf_funeral where id = p_id;
-  if f.id is null or not public.mf__see(me, f.owner_id, f.hq_id, f.team_id) then perform public.mf__err('장례 기록을 찾지 못했어요.'); end if;
+  if f.id is null or not public.mf__see(me, f.owner_id, f.hq_id, f.team_id) then perform public.mf__err('장례 기록을 찾지 못했습니다.'); end if;
   return public.mf__funeral_json(f);
 end $$;
 
@@ -636,10 +665,116 @@ begin
   elsif v !~ '^[0-9]+$' then ok := false;
   elsif k = 'consult' then ok := exists (select 1 from public.mf_consult c where c.id = v::bigint and public.mf__see(me, c.owner_id, c.hq_id, c.team_id));
   elsif k = 'funeral' then ok := exists (select 1 from public.mf_funeral f where f.id = v::bigint and public.mf__see(me, f.owner_id, f.hq_id, f.team_id));
+  elsif k = 'grave' then ok := exists (select 1 from public.mf_grave g where g.id = v::bigint and public.mf__see(me, g.owner_id, g.hq_id, g.team_id));
   end if;
   if not ok then return '[]'::jsonb; end if;
   return coalesce((select jsonb_agg(jsonb_build_object('at', l.at, 'name', public.mf__name(l.actor), 'action', l.action) order by l.at desc)
     from (select * from public.mf_log where (p_target = '' and me.role = 'admin') or target = p_target order by at desc limit 100) l), '[]'::jsonb);
+end $$;
+
+-- ── 장지 상담 (2026-12-09) ─────────────────────────────────────────────
+-- 상담 번호 MF-J-YYMMDD-XXXX · 종류 bong 봉안당 · tree 수목장 · 자연장 · flat 평장 · 묘지 · sea 해양장 · und 미정
+-- 상태 open 상담 중 · visit 답사 예정 · done 상담 완료 · cancel 취소 (지우지 않고 취소로 둔다)
+create or replace function public.mf__grave_json(g public.mf_grave) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select to_jsonb(g) || jsonb_build_object('owner_name', public.mf__name(g.owner_id), 'owner_phone', (select phone from public.mf_staff where id = g.owner_id),
+    'team_name', (select name from public.mf_team where id = g.team_id),
+    'cert_no', (select cert_no from public.mf_consult where id = g.consult_id),
+    'updated_name', public.mf__name(g.updated_by))
+$$;
+
+create or replace function public.mf_grave_save(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me public.mf_staff := public.mf__me(); g public.mf_grave; v_id bigint := nullif(p->>'id','')::bigint;
+        v_owner uuid; o public.mf_staff; c public.mf_consult; v_cid bigint := nullif(p->>'consult_id','')::bigint;
+        v_code text; v_data jsonb := coalesce(p->'data','{}'::jsonb);
+begin
+  if length(trim(coalesce(p->>'client_name',''))) = 0 then perform public.mf__err('고객 성함을 입력해 주십시오.'); end if;
+  if coalesce((p->>'consent')::boolean, false) is not true then perform public.mf__err('개인정보 수집 · 이용 동의 여부를 확인해 주십시오.'); end if;
+  if coalesce(p->>'kind','und') not in ('bong','tree','flat','sea','und') then perform public.mf__err('희망 장지를 선택해 주십시오.'); end if;
+  if jsonb_typeof(v_data) <> 'object' then v_data := '{}'::jsonb; end if;
+  if v_cid is not null then
+    select * into c from public.mf_consult where id = v_cid;
+    if c.id is null or not public.mf__see(me, c.owner_id, c.hq_id, c.team_id) then perform public.mf__err('연결할 사전 상담을 찾지 못했습니다.'); end if;
+  end if;
+  if v_id is not null then
+    select * into g from public.mf_grave where id = v_id for update;
+    if g.id is null or not public.mf__see(me, g.owner_id, g.hq_id, g.team_id) then perform public.mf__err('장지 상담을 찾지 못했습니다.'); end if;
+    v_owner := g.owner_id;
+  else
+    v_owner := me.id;
+  end if;
+  if me.role in ('admin','head','leader') and nullif(p->>'owner_id','') is not null then
+    select * into o from public.mf_staff where id = (p->>'owner_id')::uuid and status = 'active';
+    if o.id is null or not public.mf__see(me, o.id, o.hq_id, o.team_id) then perform public.mf__err('담당자를 변경할 수 없습니다.'); end if;
+    v_owner := o.id;
+  end if;
+  select * into o from public.mf_staff where id = v_owner;
+  if v_id is null then
+    loop v_code := public.mf__code('MF-J-'); exit when not exists (select 1 from public.mf_grave where grave_no = v_code); end loop;
+    insert into public.mf_grave(grave_no, owner_id, hq_id, team_id, client_name, created_by, updated_by)
+    values (v_code, v_owner, o.hq_id, o.team_id, trim(p->>'client_name'), me.id, me.id) returning * into g;
+  end if;
+  update public.mf_grave set
+    owner_id = v_owner, hq_id = case when v_owner <> g.owner_id then o.hq_id else hq_id end, team_id = case when v_owner <> g.owner_id then o.team_id else team_id end,
+    consult_id = v_cid,
+    client_name = left(trim(p->>'client_name'),40), client_phone = left(coalesce(p->>'client_phone',''),20),
+    target_name = left(coalesce(p->>'target_name',''),40), relation = left(coalesce(p->>'relation',''),20),
+    kind = coalesce(p->>'kind','und'),
+    status = case when p->>'status' in ('open','visit','done','cancel') then p->>'status' else status end,
+    visit_on = nullif(p->>'visit_on','')::date,
+    data = jsonb_build_object('region', left(coalesce(v_data->>'region',''),60), 'budget', left(coalesce(v_data->>'budget',''),30),
+      'count', left(coalesce(v_data->>'count',''),10), 'religion', left(coalesce(v_data->>'religion',''),20),
+      'place', left(coalesce(v_data->>'place',''),60), 'visit_time', left(coalesce(v_data->>'visit_time',''),30)),
+    memo = left(coalesce(p->>'memo',''),2000),
+    consent = true, consent_at = coalesce(consent_at, now()),
+    updated_by = me.id, updated_at = now()
+  where id = g.id returning * into g;
+  perform public.mf__log(case when v_id is null then '장지 상담 등록' else '장지 상담 수정' end, 'grave:'||g.id, jsonb_build_object('grave_no', g.grave_no, 'client', g.client_name));
+  return public.mf__grave_json(g);
+end $$;
+
+create or replace function public.mf_grave_get(p_id bigint) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare me public.mf_staff := public.mf__me(); g public.mf_grave;
+begin
+  select * into g from public.mf_grave where id = p_id;
+  if g.id is null or not public.mf__see(me, g.owner_id, g.hq_id, g.team_id) then perform public.mf__err('장지 상담을 찾지 못했습니다.'); end if;
+  return public.mf__grave_json(g);
+end $$;
+
+create or replace function public.mf_grave_list(p_q text default '', p_status text default '', p_limit int default 50, p_consult bigint default null) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare me public.mf_staff := public.mf__me(); q text := trim(coalesce(p_q,'')); qd text := public.mf__digits(p_q);
+begin
+  return coalesce((select jsonb_agg(x order by (x->>'created_at') desc) from (
+    select jsonb_build_object('id', g.id, 'grave_no', g.grave_no, 'client_name', g.client_name, 'client_phone', g.client_phone,
+      'target_name', g.target_name, 'kind', g.kind, 'status', g.status, 'visit_on', g.visit_on, 'region', g.data->>'region',
+      'consult_id', g.consult_id, 'owner_name', public.mf__name(g.owner_id), 'created_at', g.created_at) x
+    from public.mf_grave g
+    where public.mf__see(me, g.owner_id, g.hq_id, g.team_id)
+      and (p_consult is null or g.consult_id = p_consult)
+      and (coalesce(p_status,'') = '' or g.status = p_status)
+      and (q = '' or g.client_name ilike '%'||q||'%' or g.target_name ilike '%'||q||'%' or g.grave_no ilike '%'||q||'%'
+           or coalesce(g.data->>'region','') ilike '%'||q||'%' or (length(qd) >= 4 and public.mf__digits(g.client_phone) like '%'||qd||'%'))
+    order by g.created_at desc limit least(greatest(coalesce(p_limit,50),1),200)) t), '[]'::jsonb);
+end $$;
+
+-- ── 대시보드 숫자 (2026-12-09) : 보는 범위 안에서만 셈 ──────────────────────
+create or replace function public.mf_dash() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare me public.mf_staff := public.mf__me();
+        m0 timestamptz := (date_trunc('month', now() at time zone 'Asia/Seoul')) at time zone 'Asia/Seoul';
+        d0 date := (date_trunc('month', now() at time zone 'Asia/Seoul'))::date;
+begin
+  return jsonb_build_object(
+    'live', (select count(*) from public.mf_funeral f where public.mf__see(me, f.owner_id, f.hq_id, f.team_id) and f.status in ('open','done')),
+    'consult_m', (select count(*) from public.mf_consult c where public.mf__see(me, c.owner_id, c.hq_id, c.team_id) and c.created_at >= m0 and c.status <> 'cancel'),
+    'grave_m', (select count(*) from public.mf_grave g where public.mf__see(me, g.owner_id, g.hq_id, g.team_id) and g.created_at >= m0 and g.status <> 'cancel'),
+    'visit', (select count(*) from public.mf_grave g where public.mf__see(me, g.owner_id, g.hq_id, g.team_id) and g.status = 'visit'),
+    'settled_m', (select count(*) from public.mf_funeral f where public.mf__see(me, f.owner_id, f.hq_id, f.team_id) and f.status = 'settled'
+                   and (case when coalesce(f.data->>'payd','') ~ '^\d{4}-\d{2}-\d{2}$' then (f.data->>'payd')::date else (f.updated_at at time zone 'Asia/Seoul')::date end) >= d0),
+    'pending', case when me.role = 'admin' then (select count(*) from public.mf_staff where status = 'pending') else 0 end);
 end $$;
 
 -- ── 회사 공통 설정 (직인 그림 등) ─────────────────────────────────────
@@ -654,11 +789,11 @@ create or replace function public.mf_setting_set(p_key text, p_value text) retur
 language plpgsql security definer set search_path = public as $$
 declare me public.mf_staff := public.mf__me();
 begin
-  if me.role <> 'admin' then perform public.mf__err('본사만 바꿀 수 있어요.'); end if;
-  if p_key not in ('stamp','bank') then perform public.mf__err('바꿀 수 없는 설정이에요.'); end if;
-  if p_key = 'stamp' and length(coalesce(p_value,'')) > 300000 then perform public.mf__err('그림이 너무 커요.'); end if;
-  if p_key = 'stamp' and coalesce(p_value,'') <> '' and p_value !~ '^data:image/(png|jpeg);base64,' then perform public.mf__err('그림 파일이 아니에요.'); end if;
-  if p_key = 'bank' and length(coalesce(p_value,'')) > 120 then perform public.mf__err('계좌 글이 너무 길어요.'); end if;
+  if me.role <> 'admin' then perform public.mf__err('본사만 변경할 수 있습니다.'); end if;
+  if p_key not in ('stamp','bank') then perform public.mf__err('변경할 수 없는 설정입니다.'); end if;
+  if p_key = 'stamp' and length(coalesce(p_value,'')) > 300000 then perform public.mf__err('이미지 용량이 너무 큽니다.'); end if;
+  if p_key = 'stamp' and coalesce(p_value,'') <> '' and p_value !~ '^data:image/(png|jpeg);base64,' then perform public.mf__err('이미지 파일이 아닙니다.'); end if;
+  if p_key = 'bank' and length(coalesce(p_value,'')) > 120 then perform public.mf__err('계좌 정보가 너무 깁니다.'); end if;
   insert into public.mf_setting(key, value, updated_by, updated_at) values (p_key, coalesce(p_value,''), me.id, now())
   on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now();
   perform public.mf__log('설정 바꿈', 'setting:'||p_key, '{}'::jsonb);
@@ -672,10 +807,10 @@ language plpgsql security definer set search_path = public as $$
 declare s public.mf_staff;
 begin
   select * into s from public.mf_staff where public.mf__digits(phone) = public.mf__digits(p_phone) order by created_at limit 1;
-  if s.id is null then return '그 번호로 가입한 직원이 없어요. 앱에서 먼저 가입해 주세요.'; end if;
+  if s.id is null then return '해당 번호로 가입한 직원이 없습니다. 앱에서 먼저 가입해 주십시오.'; end if;
   update public.mf_staff set role = 'admin', status = 'active', approved_at = coalesce(approved_at, now()) where id = s.id;
   insert into public.mf_log(actor, action, target, detail) values (s.id, '본사 지정', 'staff:'||s.id, jsonb_build_object('name', s.name));
-  return s.name || ' 님을 본사(관리자)로 정했어요.';
+  return s.name || ' 님을 본사(관리자)로 지정했습니다.';
 end $$;
 
 -- ── 함수 권한: 로그인한 사람만, 도움 함수는 앱에서 못 부름 ─────────────────
