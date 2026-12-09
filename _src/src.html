@@ -665,7 +665,7 @@ const PROD={nob:{n:'무빈소장',p:{cre:139,bur:159},inc:'필수 항목(장례�
 const SVC_ROWS=f=>[['장례지도사','1명',f?'3일 동안 장례를 처음부터 끝까지':'장례를 처음부터 끝까지'],['입관지도사','2명','염습 · 입관'],['입관용품','50여 가지','수시 · 염습 · 입관 · 발인에 쓰는 용품']];
 const KM_WON=1800, STAFF_WON=120000, MOURN=[50000,30000];
 const SUP={kind:'sup',name:'수급자 · 국가유공자',amount:200000}, CPD={kind:'cp',name:'사전 상담 감사 할인권',amount:100000};
-const SUP_SUB='장례 때 확인 서류를 보고 빼 드립니다', CP_SUB='카카오톡 채널 친구 · 기한 없음 · 수급자 할인과 함께 · 장례 한 번에 한 장 · 현금으로 바꿀 수 없습니다';
+const SUP_SUB='장례 때 확인 서류 보고 차감', CP_SUB='카카오톡 채널 친구 · 기한 없음 · 수급자 할인과 중복 가능 · 장례 1회 1장 · 현금 교환 불가';
 /* 가입증서(손님에게 가는 글)는 「~습니다」 말투 (2026-11-23 사용자 지시) */
 const SUP_SUB_F='장례 때 확인 서류를 보고 빼 드립니다', CP_SUB_F='카카오톡 채널 친구 · 기한 없음 · 수급자 할인과 함께 · 장례 한 번에 한 장 · 현금으로 바꿀 수 없습니다';
 function BASE(t,b){ const f=t==='fam', bur=b==='bur';
@@ -683,38 +683,38 @@ let sess=(()=>{ try{ return JSON.parse(LS.get(SK)||'null'); }catch(e){ return nu
 function keep(t){ sess={a:t.access_token,r:t.refresh_token,e:t.expires_at||Math.floor(Date.now()/1000)+(t.expires_in||3600)}; LS.set(SK,JSON.stringify(sess)); }
 function drop(){ sess=null; LS.set(SK,''); }
 const authMsg=j=>{ const m=String((j&&(j.msg||j.error_description||j.message||j.error))||'');
-  if(/Invalid login/i.test(m)) return '휴대폰 번호 또는 비밀번호가 일치하지 않습니다.';
-  if(/already registered|already exists/i.test(m)) return '이미 가입된 번호입니다. 로그인해 주십시오.';
-  if(/password/i.test(m)) return '비밀번호는 8자 이상으로 설정해 주십시오.';
-  if(/rate limit|too many/i.test(m)) return '잠시 후 다시 시도해 주십시오.';
-  return m||'로그인에 실패했습니다.'; };
+  if(/Invalid login/i.test(m)) return '휴대폰 번호 또는 비밀번호 불일치';
+  if(/already registered|already exists/i.test(m)) return '이미 가입된 번호 · 로그인하세요';
+  if(/password/i.test(m)) return '비밀번호는 8자 이상으로 설정하세요';
+  if(/rate limit|too many/i.test(m)) return '잠시 후 다시 시도하세요';
+  return m||'로그인 실패'; };
 async function authCall(path,body,token){
   let r; try{ r=await fetch(CFG.url+'/auth/v1/'+path,{method:'POST',headers:Object.assign({apikey:CFG.key,'Content-Type':'application/json'},token?{Authorization:'Bearer '+token}:{}),body:JSON.stringify(body||{})}); }
-  catch(e){ throw new Error('인터넷 연결을 확인해 주십시오.'); }
+  catch(e){ throw new Error('인터넷 연결을 확인하세요'); }
   const t=await r.text(); let j=null; try{ j=t?JSON.parse(t):null; }catch(e){}
   if(!r.ok) throw new Error(authMsg(j)); return j; }
 let refreshing=null;
-async function refresh(){ if(!sess||!sess.r) throw new Error('다시 로그인해 주십시오.');
+async function refresh(){ if(!sess||!sess.r) throw new Error('다시 로그인하세요');
   if(!refreshing) refreshing=authCall('token?grant_type=refresh_token',{refresh_token:sess.r}).then(t=>{ keep(t); }).catch(e=>{ if(/로그인|맞지|일치/.test(e.message)) drop(); throw e; }).finally(()=>{ refreshing=null; });
   return refreshing; }
 async function rpc(fn,args,again){
-  if(sess&&sess.e-90<Date.now()/1000){ try{ await refresh(); }catch(e){ if(!sess){ showLogin(); throw new Error('다시 로그인해 주십시오.'); } } }
+  if(sess&&sess.e-90<Date.now()/1000){ try{ await refresh(); }catch(e){ if(!sess){ showLogin(); throw new Error('다시 로그인하세요'); } } }
   let r; try{ r=await fetch(CFG.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:CFG.key,Authorization:'Bearer '+(sess?sess.a:CFG.key),'Content-Type':'application/json'},body:JSON.stringify(args||{})}); }
-  catch(e){ throw new Error('인터넷 연결을 확인해 주십시오.'); }
+  catch(e){ throw new Error('인터넷 연결을 확인하세요'); }
   const t=await r.text(); let j=null; try{ j=t?JSON.parse(t):null; }catch(e){}
-  if(r.status===401&&!again&&sess){ try{ await refresh(); return rpc(fn,args,true); }catch(e){ drop(); showLogin(); throw new Error('다시 로그인해 주십시오.'); } }
-  if(!r.ok){ const m=j&&j.message||'', code=String(j&&j.code||r.status); if(/승인을 기다리|멈춘 계정|중지된 계정/.test(m)){ boot(); }
-    if(code==='PGRST202') throw new Error('서버 설정이 아직 최신이 아닙니다. 본사에서 수파베이스 SQL을 다시 실행하면 사용하실 수 있습니다.');   /* 새 기능의 서버 함수가 아직 없음 (2026-12-09) */
-    throw new Error(m&&/[가-힣]/.test(m)?m:'요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주십시오. (오류 코드 '+code+')'); }
+  if(r.status===401&&!again&&sess){ try{ await refresh(); return rpc(fn,args,true); }catch(e){ drop(); showLogin(); throw new Error('다시 로그인하세요'); } }
+  if(!r.ok){ const m=j&&j.message||'', code=String(j&&j.code||r.status); if(/승인 대기|승인을 기다리|멈춘 계정|중지된 계정/.test(m)){ boot(); }
+    if(code==='PGRST202') throw new Error('서버 업데이트 필요 · 본사에 알리세요');   /* 새 기능의 서버 함수가 아직 없음 (2026-12-09) */
+    throw new Error(m&&/[가-힣]/.test(m)?m:'처리 실패 · 잠시 후 다시 시도하세요 (오류 코드 '+code+')'); }
   return j; }
 
 /* ══ 상태 ══ */
 let ME=null, ORG=null, STAFF=null, SETTINGS={}, dirty=false, prevHash='';
 /* 직급별 권한 (2026-12-09) — 서버 mf__perm_def 와 같은 기본값. 본사가 운영 관리 → 직급별 권한에서 켜고 끔. 서버(mf__perm)가 최종 판단, 앱은 단추만 숨김 */
-const PERM_KEYS=[['view_hq','본부 기록 보기','같은 본부 직원이 담당한 상담 · 장례 · 장지 상담을 봅니다'],['edit_hq','본부 기록 수정','같은 본부 직원의 기록을 수정합니다 (본부 기록 보기와 함께)'],
-  ['assign','담당자 지정 · 변경','기록의 담당자를 같은 본부 다른 직원으로 지정합니다'],['settle','정산 완료 처리','장례를 「정산 완료」로 바꿉니다'],
-  ['coupon','할인권 발급 · 등록','할인권을 따로 발급하거나 홈페이지 할인권을 등록합니다'],['void','할인권 무효 처리','자기 본부 할인권을 무효로 처리합니다'],
-  ['staff','본부 직원 관리','본부 직원 목록 · 아래 직급 비밀번호 초기화'],['approve','가입 승인','가입 신청을 자기 본부 · 아래 직급으로 승인합니다']];
+const PERM_KEYS=[['view_hq','본부 기록 보기','같은 본부 직원의 상담 · 장례 · 장지 상담 열람'],['edit_hq','본부 기록 수정','같은 본부 직원의 기록 수정 (본부 기록 보기 필요)'],
+  ['assign','담당자 지정 · 변경','기록 담당자를 같은 본부 직원으로 지정'],['settle','정산 완료 처리','장례를 「정산 완료」로 변경'],
+  ['coupon','할인권 발급 · 등록','할인권 별도 발급 · 홈페이지 할인권 등록'],['void','할인권 무효 처리','자기 본부 할인권 무효 처리'],
+  ['staff','본부 직원 관리','본부 직원 목록 · 아래 직급 비밀번호 초기화'],['approve','가입 승인','가입 신청을 자기 본부 · 아래 직급으로 승인']];
 const PERM_DEF={head:{view_hq:true,edit_hq:true,assign:true,coupon:true,void:false,settle:true,staff:true,approve:false},
   leader:{view_hq:true,edit_hq:false,assign:false,coupon:true,void:false,settle:true,staff:false,approve:false},
   member:{view_hq:false,edit_hq:false,assign:false,coupon:true,void:false,settle:true,staff:false,approve:false}};
@@ -807,29 +807,29 @@ function frame(o){ /* o: {title, back, bar, wide} */
   const mb=$('.mbtn'); if(mb) mb.onclick=()=>openMenu(true);
   $$('[data-mclose]').forEach(b=>b.onclick=()=>openMenu(false));
   $$('.side a').forEach(a=>a.addEventListener('click',()=>openMenu(false)));
-  $('[data-logout]').onclick=async()=>{ openMenu(false); if(await ask('로그아웃하시겠습니까?','','로그아웃',true)) logout(); };
+  $('[data-logout]').onclick=async()=>{ openMenu(false); if(await ask('로그아웃 확인','','로그아웃',true)) logout(); };
   return $('#view'); }
 const V=html=>{ const v=$('#view'); v.innerHTML=html; return v; };
-function fail(e){ toast(e&&e.message||'문제가 발생했습니다.'); }
+function fail(e){ toast(e&&e.message||'오류 발생'); }
 
 /* ══ 로그인 · 가입 ══ */
 function authFrame(inner){ document.body.className='nonav';   /* 로그인 · 가입 화면은 왼쪽 메뉴 없이 */ $('#app').innerHTML='<div class="auth view"><div class="auth-logo"><svg width="64" height="65" viewBox="0 0 163 166" aria-hidden="true"><use href="#lg-mark"/></svg><svg width="150" height="29" viewBox="0 0 527 100" role="img" aria-label="나만의장례"><use href="#lg-word"/></svg><b>업무 앱</b></div>'+inner+'</div>'; }
 function showLogin(msg){
-  if(!READY){ authFrame('<div class="card"><p class="warn">아직 서버가 연결되지 않았습니다. 본사 설정이 끝나면 이용하실 수 있습니다.</p></div>'); return; }
+  if(!READY){ authFrame('<div class="card"><p class="warn">서버 미연결 · 본사 설정 후 이용 가능</p></div>'); return; }
   authFrame('<form class="card" id="f-login" novalidate><div class="fld"><label class="lbl" for="l-ph">휴대폰 번호</label><input class="in big" id="l-ph" type="tel" inputmode="numeric" autocomplete="username" placeholder="010-0000-0000"></div>'+
     '<div class="fld"><label class="lbl" for="l-pw">비밀번호</label><input class="in big" id="l-pw" type="password" autocomplete="current-password"></div>'+
     (msg?'<p class="warn">'+esc(msg)+'</p>':'<p class="warn" id="l-err" hidden></p>')+'<button class="btn btn-p btn-lg" type="submit">로그인</button></form>'+
     '<p style="text-align:center">처음이신가요? <a href="#" id="go-join" class="btn btn-g">가입 신청</a></p>'+
-    '<p class="note" style="text-align:center">비밀번호를 잊으셨다면 본사 또는 본부장에게 초기화를 요청해 주십시오.</p>');
+    '<p class="note" style="text-align:center">비밀번호 분실 시 본사 또는 본부장에게 초기화를 요청하세요</p>');
   $('#go-join').onclick=e=>{ e.preventDefault(); showJoin(); };
   $('#f-login').onsubmit=async e=>{ e.preventDefault(); const ph=digits($('#l-ph').value), pw=$('#l-pw').value, er=$('#l-err')||$('.warn');
-    if(ph.length<10){ er.hidden=false; er.textContent='휴대폰 번호를 입력해 주십시오.'; return; } if(!pw){ er.hidden=false; er.textContent='비밀번호를 입력해 주십시오.'; return; }
+    if(ph.length<10){ er.hidden=false; er.textContent='휴대폰 번호를 입력하세요'; return; } if(!pw){ er.hidden=false; er.textContent='비밀번호를 입력하세요'; return; }
     const b=e.submitter||$('#f-login button'); b.disabled=true;
     try{ keep(await authCall('token?grant_type=password',{email:ph+MAIL,password:pw})); await boot(); }
     catch(x){ er.hidden=false; er.textContent=x.message; b.disabled=false; } };
 }
 function showJoin(){
-  authFrame('<form class="card" id="f-join" novalidate><h2 style="font-size:19px">가입 신청</h2><p class="note">가입을 신청하시면 본사에서 확인한 뒤 소속 본부 · 팀을 지정합니다. 승인 후 바로 이용하실 수 있습니다.</p>'+
+  authFrame('<form class="card" id="f-join" novalidate><h2 style="font-size:19px">가입 신청</h2><p class="note">가입 신청 → 본사에서 소속 본부 · 직급 지정 → 승인 후 바로 이용</p>'+
     '<div class="fld"><label class="lbl" for="j-nm">이름</label><input class="in" id="j-nm" autocomplete="name"></div>'+
     '<div class="fld"><label class="lbl" for="j-ph">휴대폰 번호 <span>(로그인 아이디)</span></label><input class="in" id="j-ph" type="tel" inputmode="numeric" autocomplete="username" placeholder="010-0000-0000"></div>'+
     '<div class="fld"><label class="lbl" for="j-pw">비밀번호 <span>(8자 이상)</span></label><input class="in" id="j-pw" type="password" autocomplete="new-password"></div>'+
@@ -838,26 +838,26 @@ function showJoin(){
     '<p class="warn" id="j-err" hidden></p><button class="btn btn-p btn-lg" type="submit">가입 신청</button></form><p style="text-align:center"><a href="#" id="go-login" class="btn btn-g">로그인으로 돌아가기</a></p>');
   $('#go-login').onclick=e=>{ e.preventDefault(); showLogin(); };
   $('#f-join').onsubmit=async e=>{ e.preventDefault(); const nm=$('#j-nm').value.trim(), ph=digits($('#j-ph').value), pw=$('#j-pw').value, pw2=$('#j-pw2').value, er=$('#j-err');
-    const bad=!nm?'이름을 입력해 주십시오.':(!/^01\d{8,9}$/.test(ph)?'휴대폰 번호를 확인해 주십시오.':(pw.length<8?'비밀번호는 8자 이상으로 설정해 주십시오.':(pw!==pw2?'비밀번호가 서로 일치하지 않습니다.':'')));
+    const bad=!nm?'이름을 입력하세요':(!/^01\d{8,9}$/.test(ph)?'휴대폰 번호를 확인하세요':(pw.length<8?'비밀번호는 8자 이상으로 설정하세요':(pw!==pw2?'비밀번호 불일치':'')));
     if(bad){ er.hidden=false; er.textContent=bad; return; }
     const b=$('#f-join button[type=submit]'); b.disabled=true;
     try{ const t=await authCall('signup',{email:ph+MAIL,password:pw,data:{name:nm,phone:telFmt(ph),wish:$('#j-wish').value.trim()}});
-      if(!t||!t.access_token){ er.hidden=false; er.textContent='가입 설정이 완료되지 않았습니다. 본사에 알려 주십시오. (수파베이스 이메일 확인 끄기)'; b.disabled=false; return; }
+      if(!t||!t.access_token){ er.hidden=false; er.textContent='가입 설정 미완료 · 본사에 알리세요 (수파베이스 이메일 확인 끄기)'; b.disabled=false; return; }
       keep(t); await boot(); }
     catch(x){ er.hidden=false; er.textContent=x.message; b.disabled=false; } };
 }
 function showWait(stopped){
-  authFrame('<div class="card"><h2 style="font-size:19px">'+(stopped?'사용이 중지된 계정입니다':'본사 승인을 기다리고 있습니다')+'</h2><p class="muted">'+(stopped?'본사에 문의해 주십시오.':'본사에서 소속 본부 · 팀을 지정하면 바로 이용하실 수 있습니다. 승인 후 아래 「승인 여부 확인」을 눌러 주십시오.')+'</p>'+
+  authFrame('<div class="card"><h2 style="font-size:19px">'+(stopped?'사용 중지된 계정':'본사 승인 대기 중')+'</h2><p class="muted">'+(stopped?'본사에 문의하세요':'본사에서 소속 본부를 지정하면 바로 이용 가능 · 승인 후 아래 「승인 여부 확인」을 누르세요')+'</p>'+
     (ME?'<dl class="kv"><div><dt>이름</dt><dd>'+esc(ME.name)+'</dd></div><div><dt>휴대폰</dt><dd>'+esc(ME.phone)+'</dd></div></dl>':'')+
     '<button class="btn btn-p" id="w-re">승인 여부 확인</button><button class="btn btn-g" id="w-out">로그아웃</button></div>');
   $('#w-re').onclick=()=>boot(); $('#w-out').onclick=logout; }
 function showNewPw(){
-  authFrame('<form class="card" id="f-np" novalidate><h2 style="font-size:19px">새 비밀번호를 설정해 주십시오</h2><p class="note">비밀번호가 초기화되었습니다. 앞으로 사용하실 비밀번호를 설정해 주십시오.</p>'+
+  authFrame('<form class="card" id="f-np" novalidate><h2 style="font-size:19px">새 비밀번호 설정</h2><p class="note">비밀번호 초기화됨 · 새 비밀번호를 설정하세요</p>'+
     '<div class="fld"><label class="lbl" for="n-pw">새 비밀번호 <span>(8자 이상)</span></label><input class="in" id="n-pw" type="password" autocomplete="new-password"></div>'+
     '<div class="fld"><label class="lbl" for="n-pw2">한 번 더</label><input class="in" id="n-pw2" type="password" autocomplete="new-password"></div><p class="warn" id="n-err" hidden></p><button class="btn btn-p btn-lg" type="submit">설정</button></form>');
   $('#f-np').onsubmit=async e=>{ e.preventDefault(); const a=$('#n-pw').value, b=$('#n-pw2').value, er=$('#n-err');
-    if(a.length<8){ er.hidden=false; er.textContent='8자 이상으로 설정해 주십시오.'; return; } if(a!==b){ er.hidden=false; er.textContent='두 번 입력하신 비밀번호가 일치하지 않습니다.'; return; }
-    try{ await rpc('mf_change_pw',{p_new:a}); toast('새 비밀번호로 변경했습니다'); await boot(); }catch(x){ er.hidden=false; er.textContent=x.message; } };
+    if(a.length<8){ er.hidden=false; er.textContent='8자 이상으로 설정하세요'; return; } if(a!==b){ er.hidden=false; er.textContent='비밀번호 불일치'; return; }
+    try{ await rpc('mf_change_pw',{p_new:a}); toast('비밀번호 변경 완료'); await boot(); }catch(x){ er.hidden=false; er.textContent=x.message; } };
 }
 async function logout(){ const t=sess&&sess.a; drop(); ME=ORG=STAFF=null; SETTINGS={}; if(t) authCall('logout',{},t).catch(()=>{}); location.hash='#/'; showLogin(); }
 
@@ -865,7 +865,7 @@ async function logout(){ const t=sess&&sess.a; drop(); ME=ORG=STAFF=null; SETTIN
 async function boot(){
   if(!READY||!sess){ showLogin(); return; }
   try{ ME=await rpc('mf_whoami'); }catch(e){ if(!sess){ showLogin(); return; } authFrame('<div class="card"><p class="warn">'+esc(e.message)+'</p><button class="btn btn-p" id="b-re">다시 시도</button></div>'); $('#b-re').onclick=boot; return; }
-  if(!ME){ drop(); showLogin('계정 정보를 찾지 못했습니다. 다시 로그인해 주십시오.'); return; }
+  if(!ME){ drop(); showLogin('계정 정보 없음 · 다시 로그인하세요'); return; }
   if(ME.status==='pending') return showWait(false);
   if(ME.status==='stopped') return showWait(true);
   if(ME.must_change_pw) return showNewPw();
@@ -883,7 +883,7 @@ function route(){
   dirty=false; prevHash=location.hash;
   for(const [re,fn] of ROUTES){ const m=path.match(re); if(m){ window.scrollTo(0,0); Promise.resolve(fn(m,q)).catch(fail); return; } }
   location.hash='#/'; }
-window.addEventListener('hashchange',()=>{ if(dirty&&location.hash!==prevHash){ if(!confirm('저장하지 않은 내용이 있습니다. 이 화면을 나가시겠습니까?')){ const h=prevHash; history.replaceState(null,'',h||'#/'); return; } } route(); });
+window.addEventListener('hashchange',()=>{ if(dirty&&location.hash!==prevHash){ if(!confirm('저장하지 않은 내용 있음 · 나가면 사라집니다')){ const h=prevHash; history.replaceState(null,'',h||'#/'); return; } } route(); });
 window.addEventListener('beforeunload',e=>{ if(dirty){ e.preventDefault(); e.returnValue=''; } });
 const go=h=>{ location.hash=h; };
 
@@ -893,7 +893,7 @@ on(/^\/$/,async()=>{
   frame({wide:true});
   const org=[ROLE[ME.role],ME.hq_name].filter(Boolean).join(' · '), td=today();
   const ad=ME.role==='admin';
-  V('<div class="stack"><div class="dash-h"><div><p class="eyebrow">'+esc(fmtKo(td))+' '+WD[new Date().getDay()]+'요일</p><h2>'+esc(ME.name)+' 님, 안녕하십니까</h2><p class="who">'+esc(org)+'</p></div>'+
+  V('<div class="stack"><div class="dash-h"><div><p class="eyebrow">'+esc(fmtKo(td))+' '+WD[new Date().getDay()]+'요일</p><h2>'+esc(ME.name)+' 님</h2><p class="who">'+esc(org)+'</p></div>'+
       '<div class="dash-acts"><a class="btn btn-l" href="#/f/new">'+ico('flower',20)+'장례 접수</a><a class="btn btn-p" href="#/c/new">'+ico('plus',20)+'신규 상담 작성</a></div></div>'+
     (can('approve')&&ME.pending?'<a class="banner" href="#/a/wait">가입 승인을 기다리는 직원 '+ME.pending+'명<span>'+ico('back',20).replace('M15 5l-7 7 7 7','M9 5l7 7-7 7')+'</span></a>':'')+
     '<div class="quick2"><a class="p" href="#/c/new">'+ico('plus',24)+'신규 상담 작성</a><a href="#/f/new">'+ico('flower',24)+'장례 접수</a></div>'+
@@ -907,13 +907,13 @@ on(/^\/$/,async()=>{
     const cards=[['#/f?s=live','진행 중인 장례',d.live,'건'],['#/c','이번 달 사전 상담',d.consult_m,'건'],can('approve')?['#/a/wait','가입 승인 대기',d.pending,'명']:['#/g?s=visit','현장 답사 예정',d.visit,'건'],['#/f?s=settled','이번 달 정산 완료',d.settled_m,'건']];
     k.innerHTML=cards.map(c=>'<a href="'+c[0]+'"><span>'+c[1]+'</span><b>'+(+c[2]||0)+'<small>'+c[3]+'</small></b></a>').join(''); k.hidden=false; }).catch(()=>{});
   const [fl,cl]=await Promise.all([rpc('mf_funeral_list',{p_q:'',p_status:'live',p_limit:5}),rpc('mf_consult_list',{p_q:'',p_status:'',p_limit:5})]);
-  $('#h-f').innerHTML=fl.length?'<div class="list">'+fl.map(f=>fRow(f)).join('')+'</div>':'<div class="list"><p class="empty">진행 중인 장례가 없습니다.</p></div>';
-  $('#h-c').innerHTML=cl.length?'<div class="list">'+cl.map(cRow).join('')+'</div>':'<div class="list"><p class="empty">등록된 상담이 없습니다.<br><a class="btn btn-g" href="#/c/new">신규 상담 작성</a></p></div>';
+  $('#h-f').innerHTML=fl.length?'<div class="list">'+fl.map(f=>fRow(f)).join('')+'</div>':'<div class="list"><p class="empty">진행 중인 장례 없음</p></div>';
+  $('#h-c').innerHTML=cl.length?'<div class="list">'+cl.map(cRow).join('')+'</div>':'<div class="list"><p class="empty">등록된 상담 없음<br><a class="btn btn-g" href="#/c/new">신규 상담 작성</a></p></div>';
 });
 async function find(v){ const box=$('#found'); if(!box) return; if(v.length<2){ box.innerHTML=''; return; }
   try{ const r=await rpc('mf_find',{p_q:v}); if(($('#q')||{}).value.trim()!==v) return;
     box.innerHTML=r.length?'<div class="list">'+r.map(x=>'<a class="li" href="#/'+(x.kind==='consult'?'c':'f')+'/'+x.id+'"><b>'+esc(x.name)+'</b><span class="s">'+esc([x.kind==='consult'?'가입증서':'장례',telFmt(x.phone),x.sub].filter(Boolean).join(' · '))+'</span><span class="r">'+chip(x.kind==='consult'?CSTAT:FSTAT,x.status)+'<span>'+esc(x.owner_name)+'</span></span></a>').join('')+'</div>'
-      :'<div class="list"><p class="empty">「'+esc(v)+'」에 대한 조회 결과가 없습니다.</p></div>'; }catch(e){ fail(e); } }
+      :'<div class="list"><p class="empty">「'+esc(v)+'」 조회 결과 없음</p></div>'; }catch(e){ fail(e); } }
 const cRow=c=>'<a class="li" href="#/c/'+c.id+'"><b>'+esc(c.client_name)+' 님'+(c.target_name?' <span class="muted" style="font-weight:400">· 모실 분 '+esc(c.target_name)+'</span>':'')+'</b><span class="s">'+esc([PRODN[c.product],c.cert_no,c.owner_name].filter(Boolean).join(' · '))+'</span><span class="r">'+chip(CSTAT,c.status)+'<span>'+esc(fmtDot(c.joined_on))+'</span></span></a>';
 const fRow=(f,ms)=>'<a class="li" href="#/f/'+f.id+(ms?'/s':'')+'"><b>故 '+esc(f.deceased_name||'(이름 전)')+(f.chief_name?' <span class="muted" style="font-weight:400">· 상주 '+esc(f.chief_name)+'</span>':'')+'</b><span class="s">'+esc([f.hall,f.start_on?fmtMD(f.start_on):'',f.owner_name].filter(Boolean).join(' · '))+'</span><span class="r">'+chip(FSTAT,f.status)+'<span>'+(f.total?esc(won(f.total)):'')+'</span></span></a>';
 
@@ -923,7 +923,7 @@ on(/^\/c$/,async(m,q)=>{
   V('<div class="stack"><div class="row" style="justify-content:space-between"><h2 class="sec-h">'+(st==='active'?'가입증서 발급 내역':'상담 내역')+'</h2><a class="btn btn-p" href="#/c/new">'+ico('plus',20)+'신규 상담 작성</a></div>'+
     '<div class="search">'+ico('search',22)+'<input class="in" id="cq" type="search" placeholder="고객명 · 연락처 · 증서 번호" value="'+esc(qq)+'"></div>'+
     '<div class="tabs">'+[['','전체'],['active','가입 중'],['done','장례 진행'],['cancel','취소']].map(([k,l])=>'<a href="#/c?s='+k+'"'+(st===k?' aria-current="page"':'')+'>'+l+'</a>').join('')+'</div><div id="cl"><div class="spin"></div></div></div>');
-  const load=async v=>{ const r=await rpc('mf_consult_list',{p_q:v,p_status:st,p_limit:100}); $('#cl').innerHTML=r.length?'<div class="list">'+r.map(cRow).join('')+'</div>':'<div class="list"><p class="empty">'+(v?'조회된 상담이 없습니다.':'등록된 상담이 없습니다.')+'</p></div>'; };
+  const load=async v=>{ const r=await rpc('mf_consult_list',{p_q:v,p_status:st,p_limit:100}); $('#cl').innerHTML=r.length?'<div class="list">'+r.map(cRow).join('')+'</div>':'<div class="list"><p class="empty">'+(v?'조회된 상담 없음':'등록된 상담 없음')+'</p></div>'; };
   let t=0; $('#cq').addEventListener('input',e=>{ clearTimeout(t); t=setTimeout(()=>load(e.target.value.trim()).catch(fail),280); });
   await load(qq);
 });
@@ -936,11 +936,11 @@ function discUI(box,D,opts){ /* D: discounts 배열(바뀌면 그대로 고침),
   const has=k=>D.find(x=>x.kind===k);
   const cp=has('cp'); const etc=D.filter(x=>x.kind==='etc');
   box.innerHTML='<label class="chk"><input type="checkbox" data-d="sup"'+(has('sup')?' checked':'')+'><span>수급자 · 국가유공자 <b>−20만 원</b><br><span class="note">'+esc(SUP_SUB)+'</span></span></label>'+
-    '<label class="chk"><input type="checkbox" data-d="cp"'+(cp?' checked':'')+'><span>사전 상담 감사 할인권 <b>−10만 원</b><br><span class="note">'+(opts.gen?'카카오톡 채널을 추가하신 분 · 번호가 자동으로 발급됩니다':'카카오톡 채널 친구 · 번호를 입력하면 조회 · 등록됩니다')+'</span></span></label>'+
+    '<label class="chk"><input type="checkbox" data-d="cp"'+(cp?' checked':'')+'><span>사전 상담 감사 할인권 <b>−10만 원</b><br><span class="note">'+(opts.gen?'카카오톡 채널 추가 고객 · 번호 자동 발급':'카카오톡 채널 친구 · 번호 입력 → 조회 · 등록')+'</span></span></label>'+
     '<div class="fld" data-cpw'+(cp?'':' hidden')+'>'+(opts.gen?
       '<input class="in" data-cpno placeholder="MF-261123-ABCD" autocomplete="off" autocapitalize="characters" aria-label="할인권 번호" value="'+esc(cp&&cp.code||'')+'"><div class="grid2"><button type="button" class="btn btn-l" data-cpnew>번호 발급</button><button type="button" class="btn btn-l" data-cpchk>번호 조회</button></div>':
       '<div class="row" style="flex-wrap:nowrap"><input class="in" data-cpno placeholder="MF-261123-ABCD" autocomplete="off" autocapitalize="characters" aria-label="할인권 번호" value="'+esc(cp&&cp.code||'')+'"><button type="button" class="btn btn-l" data-cpchk>조회</button></div>')+
-      '<div data-cpres></div>'+(opts.gen?'<span class="note" style="margin-bottom:6px">홈페이지에서 이미 받으신 번호가 있으면 그 번호를 입력하고 「번호 조회」를 눌러 주십시오.</span>':'')+'</div>'+
+      '<div data-cpres></div>'+(opts.gen?'<span class="note" style="margin-bottom:6px">홈페이지에서 받은 번호가 있으면 입력 후 「번호 조회」를 누르세요</span>':'')+'</div>'+
     '<div class="fld"><span class="lbl">기타 할인 <span>(내용 · 금액, 30 = 30만 원)</span></span><div class="exs" data-exs></div><button type="button" class="btn btn-g" data-exadd style="align-self:flex-start">+ 항목 추가</button></div>';
   const rows=etc.length?etc.map(x=>({n:x.name,a:x.amount?String(x.amount/10000%1===0?x.amount/10000:x.amount):''})):[{n:'',a:''}];
   const sync=()=>{ const out=[]; if($('[data-d=sup]',box).checked) out.push(Object.assign({},SUP));
@@ -955,7 +955,7 @@ function discUI(box,D,opts){ /* D: discounts 배열(바뀌면 그대로 고침),
   drawEx();
   $('[data-exadd]',box).onclick=()=>{ rows.push({n:'',a:''}); drawEx(); };
   $('[data-d=sup]',box).onchange=sync;
-  const genCp=()=>{ $('[data-cpno]',box).value=newCoupon(); $('[data-cpres]',box).innerHTML='<div class="cpres"><b>새 할인권 번호를 발급했습니다</b><span class="note">저장하면 등록되며, 가입증서에 번호가 표시됩니다.</span></div>'; sync(); };
+  const genCp=()=>{ $('[data-cpno]',box).value=newCoupon(); $('[data-cpres]',box).innerHTML='<div class="cpres"><b>새 할인권 번호 발급 완료</b><span class="note">저장 시 등록 · 가입증서에 번호 표시</span></div>'; sync(); };
   $('[data-d=cp]',box).onchange=e=>{ $('[data-cpw]',box).hidden=!e.target.checked; if(e.target.checked&&opts.gen&&!$('[data-cpno]',box).value.trim()) genCp(); else sync(); };
   if($('[data-cpnew]',box)) $('[data-cpnew]',box).onclick=genCp;
   $('[data-cpno]',box).oninput=()=>{ $('[data-cpres]',box).innerHTML=''; sync(); };
@@ -963,14 +963,14 @@ function discUI(box,D,opts){ /* D: discounts 배열(바뀌면 그대로 고침),
     try{ const r=await rpc('mf_coupon_get',{p_code:v}); $('[data-cpres]',box).innerHTML=cpCard(r,opts.mine); }catch(e){ fail(e); } };
 }
 function cpCard(r,mine){ /* mine: 이 상담/장례에 이미 걸린 번호면 「쓰임」도 괜찮음 */
-  if(!r.format_ok) return '<div class="cpres bad"><b>번호 형식이 올바르지 않습니다</b><span class="note">MF-날짜 6자리-영문 4자리 형식입니다. I · O · 0 · 1은 사용하지 않습니다.</span></div>';
-  if(!r.found) return '<div class="cpres"><b>미등록 할인권 · 사용 가능합니다</b><span class="note">'+esc(fmtKo(r.issued_on))+' 발급 · 저장하면 등록됩니다</span></div>';
+  if(!r.format_ok) return '<div class="cpres bad"><b>번호 형식 오류</b><span class="note">형식: MF-날짜 6자리-영문 4자리 (I · O · 0 · 1 없음)</span></div>';
+  if(!r.found) return '<div class="cpres"><b>미등록 할인권 · 사용 가능</b><span class="note">'+esc(fmtKo(r.issued_on))+' 발급 · 저장 시 등록</span></div>';
   const s=r.status, lines=[nwj(['등록 '+whenFull(r.registered_at),r.registered_name,r.cert_no&&'증서 '+r.cert_no].filter(Boolean).join(' · '))];
   if(s==='used') lines.push(nwj(['사용 '+whenFull(r.used_at),r.used_name,r.case_no&&'장례 '+r.case_no].filter(Boolean).join(' · ')));
   if(s==='void') lines.push(nwj(['무효',r.void_reason].filter(Boolean).join(' · ')));
   const okNow=s==='registered'||(s==='used'&&mine&&mine(r));
   return '<div class="cpres'+(okNow?'':' bad')+'"><div class="row" style="justify-content:space-between"><b>'+esc(r.code)+'</b>'+chip(KSTAT,s)+'</div><span>'+esc(r.client_name||'')+'</span>'+lines.map(l=>'<span class="note">'+l+'</span>').join('')+
-    (s==='used'&&!okNow?'<span class="warn">이미 장례에 사용된 할인권입니다.</span>':'')+(s==='void'?'<span class="warn">무효 처리된 할인권입니다.</span>':'')+'</div>'; }
+    (s==='used'&&!okNow?'<span class="warn">이미 장례에 사용된 할인권</span>':'')+(s==='void'?'<span class="warn">무효 처리된 할인권</span>':'')+'</div>'; }
 async function consultForm(c,ttl){
   const isNew=!c.id; frame({title:isNew?(ttl||'신규 상담 작성'):'상담 수정',back:isNew?'/c':'/c/'+c.id});
   const D=(c.discounts||[]).map(x=>Object.assign({},x));
@@ -986,7 +986,7 @@ async function consultForm(c,ttl){
     '<section class="sec"><h2 class="sec-h"><span class="no">04</span>메모</h2><div class="fld"><label class="lbl" for="c-mm">상담 메모 <span>(내부 기록 · 증서에 표시되지 않음)</span></label><textarea class="in" id="c-mm" rows="4" placeholder="가족 상황, 희망 사항, 다음 연락 일정 등"></textarea></div>'+
       '<div class="fld"><label class="lbl" for="c-nt">전하실 말씀 <span>(증서에 표시 · 선택)</span></label><input class="in" id="c-nt" autocomplete="off" placeholder="예: 언제든 편하게 연락 주십시오."></div>'+
       (isNew?'':'<div class="fld"><span class="lbl">상태</span><div class="seg" role="group" aria-label="상태"><button type="button" data-st="active">가입</button><button type="button" data-st="cancel">취소</button></div></div>')+'</section>'+
-    '<section class="sec"><h2 class="sec-h"><span class="no">05</span>개인정보 수집 · 이용 동의</h2><label class="chk"><input type="checkbox" id="c-ok"><span><b>가입하신 분께 동의를 받았습니다</b><br><span class="note">성함 · 연락처 · 상담 내용을 장례 상담과 진행 연락에만 사용하고, 장례를 마치거나 해지하시면 정리한다는 것을 말씀드리고 동의를 받았습니다.</span></span></label></section>'+
+    '<section class="sec"><h2 class="sec-h"><span class="no">05</span>개인정보 수집 · 이용 동의</h2><label class="chk"><input type="checkbox" id="c-ok"><span><b>가입 고객 동의 받음</b><br><span class="note">성함 · 연락처 · 상담 내용은 장례 상담 · 진행 연락에만 사용, 장례 종료 · 해지 시 정리 (안내 후 동의)</span></span></label></section>'+
     '<p class="warn" id="c-err" hidden></p><button class="btn btn-p btn-lg btn-block" type="submit">'+(isNew?'저장 후 가입증서 발급':'저장')+'</button></form>');
   const F={nm:'#c-nm',ph:'#c-ph',tg:'#c-tg',rl:'#c-rl',dt:'#c-dt',cd:'#c-cd',mm:'#c-mm',nt:'#c-nt'};
   const K={nm:'client_name',ph:'client_phone',tg:'target_name',rl:'relation',dt:'joined_on',cd:'cond',mm:'memo',nt:'note'};
@@ -1005,13 +1005,13 @@ async function consultForm(c,ttl){
     sel.onchange=()=>{ c.owner_id=sel.value; dirty=true; }; }
   paint();
   $('#cf').onsubmit=async e=>{ e.preventDefault(); const er=$('#c-err'); er.hidden=true;
-    const bad=!c.client_name.trim()?'가입하신 분 성함을 입력해 주십시오.':(c.client_phone&&!/^0\d{9,10}$/.test(digits(c.client_phone))?'휴대폰 번호를 확인해 주십시오.':
-      (D.some(x=>x.kind==='cp'&&!CP_RE.test(x.code||''))?'할인권 번호를 확인해 주십시오 (MF-숫자 6자리-영문 4자리).':(!c.consent?'개인정보 수집 · 이용 동의 여부를 확인해 주십시오.':'')));
+    const bad=!c.client_name.trim()?'가입 고객 성함을 입력하세요':(c.client_phone&&!/^0\d{9,10}$/.test(digits(c.client_phone))?'휴대폰 번호를 확인하세요':
+      (D.some(x=>x.kind==='cp'&&!CP_RE.test(x.code||''))?'할인권 번호를 확인하세요 (MF-숫자 6자리-영문 4자리)':(!c.consent?'개인정보 수집 · 이용 동의를 확인하세요':'')));
     if(bad){ er.hidden=false; er.textContent=bad; er.scrollIntoView({block:'center'}); return; }
     const b=$('#cf button[type=submit]'); b.disabled=true;
     try{ const r=await rpc('mf_consult_save',{p:{id:c.id,client_name:c.client_name.trim(),client_phone:telFmt(c.client_phone),target_name:c.target_name.trim(),relation:c.relation.trim(),joined_on:c.joined_on,
         product:c.product,burial:c.burial,discounts:D,cond:c.cond.trim(),memo:c.memo,note:c.note.trim(),consent:c.consent,status:c.status,owner_id:isMgr()?(c.owner_id||ME.id):null}});
-      dirty=false; toast(isNew?'저장되었습니다':'수정되었습니다'); go('#/c/'+r.id+(isNew?'?new=1':'')); }
+      dirty=false; toast(isNew?'저장 완료':'수정 완료'); go('#/c/'+r.id+(isNew?'?new=1':'')); }
     catch(x){ er.hidden=false; er.textContent=x.message; b.disabled=false; } };
 }
 
@@ -1021,7 +1021,7 @@ on(/^\/c\/(\d+)$/,async(m,q)=>{
   const c=await rpc('mf_consult_get',{p_id:+m[1]});
   const D=c.discounts||[]; const ds=D.reduce((s,x)=>s+(+x.amount||0),0);
   const prod=c.product!=='und'?PROD[c.product].n+' · '+(c.burial==='bur'?'매장':'화장')+' · '+man(PROD[c.product].p[c.burial]*10000):'상담 때 정함';
-  V('<div class="stack">'+(q.get('new')?'<p class="okbox">저장되었습니다. 아래 「문자 · 카카오톡 전송」으로 가입증서를 보내 드리십시오.</p>':'')+
+  V('<div class="stack">'+(q.get('new')?'<p class="okbox">저장 완료 · 아래 「문자 · 카카오톡 전송」으로 가입증서를 보내세요</p>':'')+
     '<section class="sec"><div class="row" style="justify-content:space-between"><h2 class="sec-h">'+esc(c.client_name)+' 님</h2>'+chip(CSTAT,c.status)+'</div>'+
     '<dl class="kv"><div><dt>증서 번호</dt><dd>'+esc(c.cert_no)+'</dd></div><div><dt>가입일</dt><dd>'+esc(fmtDot(c.joined_on))+'</dd></div>'+
     (c.client_phone?'<div><dt>휴대폰</dt><dd><a href="tel:'+esc(digits(c.client_phone))+'">'+esc(telFmt(c.client_phone))+'</a></dd></div>':'')+
@@ -1035,18 +1035,18 @@ on(/^\/c\/(\d+)$/,async(m,q)=>{
     '<section class="sec"><h2 class="sec-h">가입증서</h2><div class="pv"><canvas id="cv" width="1080" height="1500" role="img" aria-label="가입증서"></canvas></div>'+
     '<div class="stack" style="gap:8px">'+(CAN_SHARE?'<button class="btn btn-p btn-lg" id="b-share">문자 · 카카오톡 전송 (증서 + 안내 글)</button>':'')+(IS_MOBILE?'<button class="btn btn-l" id="b-sms">안내 글만 전송</button>':'')+
     '<div class="grid2"><button class="btn btn-l" id="b-img">이미지 저장</button><button class="btn btn-l" id="b-copy">안내 글 복사</button></div></div>'+
-    '<p class="note">휴대폰에서 「문자 · 카카오톡 전송」을 누르고 메시지나 카카오톡을 선택하시면 증서 이미지와 안내 글이 함께 전송됩니다. 안내 글은 미리 복사되므로, 카카오톡에서 글이 빠지면 붙여 넣어 주십시오.</p></section>'+
-    '<section class="sec"><div class="row" style="justify-content:space-between"><h2 class="sec-h">장지 상담</h2><a class="btn btn-l" href="#/g/new?c='+c.id+'">'+ico('plus',18)+'장지 상담 작성</a></div><div id="c-gr"><p class="note">모실 곳(봉안당 · 수목장 · 자연장 · 묘지 · 해양장)을 함께 상담하셨다면 장지 상담으로 기록해 주십시오.</p></div></section>'+
+    '<p class="note">「문자 · 카카오톡 전송」 → 메시지나 카카오톡 선택 → 증서 이미지와 안내 글 함께 전송 · 카카오톡에서 글이 빠지면 붙여 넣으세요 (미리 복사됨)</p></section>'+
+    '<section class="sec"><div class="row" style="justify-content:space-between"><h2 class="sec-h">장지 상담</h2><a class="btn btn-l" href="#/g/new?c='+c.id+'">'+ico('plus',18)+'장지 상담 작성</a></div><div id="c-gr"><p class="note">모실 곳(봉안당 · 수목장 · 자연장 · 묘지 · 해양장)도 상담했다면 장지 상담에 기록하세요</p></div></section>'+
     '<section class="sec"><h2 class="sec-h">기록</h2><ul class="log" id="lg"><li>불러오는 중…</li></ul></section></div>');
   rpc('mf_grave_list',{p_q:'',p_status:'',p_limit:20,p_consult:c.id}).then(r=>{ if(r.length&&$('#c-gr')) $('#c-gr').innerHTML='<div class="list">'+r.map(gRow).join('')+'</div>'; }).catch(()=>{});
   let blob=null; const cv=await drawCert(c); const pv=$('#cv'); pv.width=cv.width; pv.height=cv.height; pv.getContext('2d').drawImage(cv,0,0);
   const getBlob=()=>blob?Promise.resolve(blob):new Promise(r=>cv.toBlob(b=>{ blob=b; r(b); },'image/png'));
   const fname='나만의장례_가입증서_'+(c.client_name||'').replace(/[\\/:*?"<>|\s]/g,'')+'_'+c.cert_no+'.png';
   const txt=certText(c);
-  if($('#b-share')) $('#b-share').onclick=()=>{ try{ navigator.clipboard.writeText(txt).catch(()=>{}); }catch(e){} return getBlob().then(b=>navigator.share({files:[new File([b],fname,{type:'image/png'})],text:txt,title:'나만의장례 가입증서'})).then(()=>toast('전송했습니다 · 카카오톡에서 글이 보이지 않으면 붙여 넣어 주십시오')).catch(e=>{ if(e&&e.name!=='AbortError') toast('공유할 수 없습니다. 이미지를 저장한 뒤 보내 주십시오'); }); };
+  if($('#b-share')) $('#b-share').onclick=()=>{ try{ navigator.clipboard.writeText(txt).catch(()=>{}); }catch(e){} return getBlob().then(b=>navigator.share({files:[new File([b],fname,{type:'image/png'})],text:txt,title:'나만의장례 가입증서'})).then(()=>toast('전송 완료 · 카카오톡에 글이 없으면 붙여 넣으세요')).catch(e=>{ if(e&&e.name!=='AbortError') toast('공유 불가 · 이미지 저장 후 보내세요'); }); };
   if($('#b-sms')) $('#b-sms').onclick=()=>{ location.href='sms:'+digits(c.client_phone)+(IS_IOS?'&':'?')+'body='+encodeURIComponent(txt); };
-  $('#b-img').onclick=()=>getBlob().then(b=>{ saveFile(fname,b); toast('가입증서 이미지를 저장했습니다'); });
-  $('#b-copy').onclick=()=>copyText(txt,'안내 글을 복사했습니다');
+  $('#b-img').onclick=()=>getBlob().then(b=>{ saveFile(fname,b); toast('가입증서 이미지 저장 완료'); });
+  $('#b-copy').onclick=()=>copyText(txt,'안내 글 복사 완료');
   showLog('consult:'+c.id);
 });
 /* ══ 장지 상담 (2026-12-09 · 사전 상담 하위 메뉴) : 내역 #/g · 작성 #/g/new(?c=사전 상담) · 상세 #/g/:id · 수정 #/g/:id/edit ══ */
@@ -1059,10 +1059,10 @@ const gRow=g=>'<a class="li" href="#/g/'+g.id+'"><b>'+esc(g.client_name)+' 고�
 on(/^\/g$/,async(m,q)=>{
   frame({}); const st=q.get('s')||'';
   V('<div class="stack"><div class="row" style="justify-content:space-between"><h2 class="sec-h">장지 상담</h2><a class="btn btn-p" href="#/g/new">'+ico('plus',20)+'장지 상담 작성</a></div>'+
-    '<p class="note">모실 곳(봉안당 · 수목장 · 자연장 · 묘지 · 해양장)을 미리 정해 두시도록 돕는 상담입니다. 사전 상담 고객과 연결해 기록합니다.</p>'+
+    '<p class="note">모실 곳(봉안당 · 수목장 · 자연장 · 묘지 · 해양장)을 미리 정하는 상담 · 사전 상담 고객과 연결해 기록</p>'+
     '<div class="search">'+ico('search',22)+'<input class="in" id="gq" type="search" placeholder="고객명 · 연락처 · 지역 · 상담 번호"></div>'+
     '<div class="tabs">'+[['','전체'],['open','상담 중'],['visit','답사 예정'],['done','상담 완료'],['cancel','취소']].map(([k,l])=>'<a href="#/g?s='+k+'"'+(st===k?' aria-current="page"':'')+'>'+l+'</a>').join('')+'</div><div id="gl"><div class="spin"></div></div></div>');
-  const load=async v=>{ const r=await rpc('mf_grave_list',{p_q:v,p_status:st,p_limit:100}); $('#gl').innerHTML=r.length?'<div class="list">'+r.map(gRow).join('')+'</div>':'<div class="list"><p class="empty">'+(v?'조회된 장지 상담이 없습니다.':'등록된 장지 상담이 없습니다.<br><a class="btn btn-g" href="#/g/new">장지 상담 작성</a>')+'</p></div>'; };
+  const load=async v=>{ const r=await rpc('mf_grave_list',{p_q:v,p_status:st,p_limit:100}); $('#gl').innerHTML=r.length?'<div class="list">'+r.map(gRow).join('')+'</div>':'<div class="list"><p class="empty">'+(v?'조회된 장지 상담 없음':'등록된 장지 상담 없음<br><a class="btn btn-g" href="#/g/new">장지 상담 작성</a>')+'</p></div>'; };
   let t=0; $('#gq').addEventListener('input',e=>{ clearTimeout(t); t=setTimeout(()=>load(e.target.value.trim()).catch(fail),280); });
   await load('');
 });
@@ -1074,7 +1074,7 @@ on(/^\/g\/(\d+)\/edit$/,async m=>{ frame({title:'장지 상담 수정',back:'/g/
 async function graveForm(g){
   const isNew=!g.id; frame({title:isNew?'장지 상담 작성':'장지 상담 수정',back:isNew?(g.consult_id?'/c/'+g.consult_id:'/g'):'/g/'+g.id});
   const D=Object.assign({region:'',budget:'',count:'',religion:'',place:'',visit_time:''},g.data||{});
-  V('<form class="stack" id="gf" novalidate><p class="note">모실 곳을 미리 정해 두시도록 돕는 상담입니다. 사전 상담 고객과 연결해 기록하실 수 있습니다.</p>'+
+  V('<form class="stack" id="gf" novalidate><p class="note">모실 곳을 미리 정하는 상담 · 사전 상담 고객과 연결 가능</p>'+
     '<section class="sec"><h2 class="sec-h"><span class="no">01</span>상담 고객</h2>'+
       '<div class="fld"><label class="lbl" for="g-cs">연결된 사전 상담 <span>(선택)</span></label><select class="in" id="g-cs"><option value="">연결하지 않음</option></select></div>'+
       '<div class="grid2 st"><div class="fld"><label class="lbl" for="g-nm">고객 성함</label><input class="in" id="g-nm" autocomplete="off"></div><div class="fld"><label class="lbl" for="g-ph">연락처</label><input class="in" id="g-ph" type="tel" inputmode="tel" autocomplete="off" placeholder="010-0000-0000"></div></div>'+
@@ -1090,7 +1090,7 @@ async function graveForm(g){
       (isMgr()?'<div class="fld"><label class="lbl" for="g-ow">담당</label><select class="in" id="g-ow"></select></div>':'')+'</section>'+
     '<section class="sec"><h2 class="sec-h"><span class="no">04</span>상담 메모</h2><div class="fld"><label class="lbl" for="g-mm">상담 메모 <span>(내부 기록)</span></label><textarea class="in" id="g-mm" rows="4" placeholder="가족 상황, 원하시는 조건, 다음 연락 일정 등"></textarea></div>'+
       (isNew?'':'<div class="fld"><span class="lbl">진행 상태</span><div class="seg wrap" role="group" aria-label="진행 상태">'+Object.keys(GSTAT).map(k=>'<button type="button" data-gs="'+k+'">'+GSTAT[k][0]+'</button>').join('')+'</div></div>')+'</section>'+
-    '<section class="sec"><h2 class="sec-h"><span class="no">05</span>개인정보 수집 · 이용 동의</h2><label class="chk"><input type="checkbox" id="g-ok"><span><b>고객님께 동의를 받았습니다</b><br><span class="note">성함 · 연락처 · 상담 내용을 장지 상담과 안내 연락에만 사용하고, 상담을 마치거나 요청하시면 정리한다는 것을 말씀드리고 동의를 받았습니다.</span></span></label></section>'+
+    '<section class="sec"><h2 class="sec-h"><span class="no">05</span>개인정보 수집 · 이용 동의</h2><label class="chk"><input type="checkbox" id="g-ok"><span><b>고객 동의 받음</b><br><span class="note">성함 · 연락처 · 상담 내용은 장지 상담 · 안내 연락에만 사용, 상담 종료 · 요청 시 정리 (안내 후 동의)</span></span></label></section>'+
     '<p class="warn" id="g-err" hidden></p><button class="btn btn-p btn-lg btn-block" type="submit">'+(isNew?'상담 등록':'수정 내용 저장')+'</button></form>');
   const F={nm:['#g-nm','client_name'],ph:['#g-ph','client_phone'],tg:['#g-tg','target_name'],rl:['#g-rl','relation'],vd:['#g-vd','visit_on'],mm:['#g-mm','memo']};
   Object.values(F).forEach(([sel,k])=>{ const el=$(sel); el.value=g[k]||''; el.addEventListener('input',()=>{ g[k]=el.value; dirty=true; }); el.addEventListener('change',()=>{ g[k]=el.value; dirty=true; }); });
@@ -1114,13 +1114,13 @@ async function graveForm(g){
     sel.innerHTML=st.filter(x=>x.status==='active').map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name+' · '+ROLE[x.role]+(x.hq_name?' · '+x.hq_name:''))+'</option>').join(''); sel.value=own; if(!sel.value) sel.value=ME.id;
     sel.onchange=()=>{ g.owner_id=sel.value; dirty=true; }; }
   $('#gf').onsubmit=async e=>{ e.preventDefault(); const er=$('#g-err'); er.hidden=true;
-    const bad=!String(g.client_name||'').trim()?'고객 성함을 입력해 주십시오.':(g.client_phone&&!/^0\d{9,10}$/.test(digits(g.client_phone))?'연락처를 확인해 주십시오.':(!g.consent?'개인정보 수집 · 이용 동의 여부를 확인해 주십시오.':''));
+    const bad=!String(g.client_name||'').trim()?'고객 성함을 입력하세요':(g.client_phone&&!/^0\d{9,10}$/.test(digits(g.client_phone))?'연락처를 확인하세요':(!g.consent?'개인정보 수집 · 이용 동의를 확인하세요':''));
     if(bad){ er.hidden=false; er.textContent=bad; er.scrollIntoView({block:'center'}); return; }
     const st=isNew&&g.visit_on&&g.status==='open'?'visit':g.status;   /* 새 상담에 답사 날짜가 있으면 「답사 예정」 */
     const b=$('#gf button[type=submit]'); b.disabled=true;
     try{ const r=await rpc('mf_grave_save',{p:{id:g.id,consult_id:g.consult_id||null,client_name:String(g.client_name).trim(),client_phone:telFmt(g.client_phone||''),target_name:String(g.target_name||'').trim(),relation:String(g.relation||'').trim(),
         kind:g.kind,status:st,visit_on:g.visit_on||'',memo:g.memo||'',consent:g.consent,owner_id:isMgr()?(g.owner_id||ME.id):null,data:D}});
-      dirty=false; toast(isNew?'장지 상담을 등록했습니다':'수정 내용을 저장했습니다'); go('#/g/'+r.id); }
+      dirty=false; toast(isNew?'장지 상담 등록 완료':'수정 완료'); go('#/g/'+r.id); }
     catch(x){ er.hidden=false; er.textContent=x.message; b.disabled=false; } };
 }
 function graveText(g){ const d=g.data||{}, o=['[나만의장례] 장지 상담 안내', g.client_name+' 고객님, 상담해 주셔서 감사합니다.', ''];
@@ -1145,25 +1145,25 @@ on(/^\/g\/(\d+)$/,async m=>{
     (g.consult_id?kv('사전 상담','<a href="#/c/'+g.consult_id+'">'+esc(g.cert_no||'사전 상담 상세')+'</a>',1):'')+
     kv('담당',[g.owner_name,g.hq_name].filter(Boolean).join(' · '))+'</dl>'+
     '<div class="grid2">'+(canEdit(g)?'<a class="btn btn-l" href="#/g/'+g.id+'/edit">수정</a>':'<span class="note ro">열람 전용</span>')+'<button class="btn btn-p" type="button" id="g-copy">상담 내용 복사</button></div>'+
-    '<p class="note">「상담 내용 복사」를 누르시면 고객님께 보내 드릴 안내 글이 복사됩니다. 문자나 카카오톡에 붙여 넣어 주십시오.</p></section>'+
+    '<p class="note">「상담 내용 복사」 → 고객 안내 글 복사 · 문자나 카카오톡에 붙여 넣으세요</p></section>'+
     '<section class="sec"><h2 class="sec-h">기록</h2><ul class="log" id="lg"><li>불러오는 중…</li></ul></section></div>');
-  $('#g-copy').onclick=()=>copyText(graveText(g),'안내 글을 복사했습니다');
+  $('#g-copy').onclick=()=>copyText(graveText(g),'안내 글 복사 완료');
   showLog('grave:'+g.id);
 });
 async function showLog(target){ try{ const r=await rpc('mf_log_list',{p_target:target}); const ul=$('#lg'); if(!ul) return;
-  ul.innerHTML=r.length?r.map(l=>'<li><time>'+esc(whenFull(l.at))+'</time><span>'+esc(l.name)+' · '+esc(l.action)+'</span></li>').join(''):'<li>기록이 없습니다.</li>'; }catch(e){} }
-function saveFile(name,blob){ try{ const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),5000); }catch(e){ toast('저장하지 못했습니다'); } }
+  ul.innerHTML=r.length?r.map(l=>'<li><time>'+esc(whenFull(l.at))+'</time><span>'+esc(l.name)+' · '+esc(l.action)+'</span></li>').join(''):'<li>기록 없음</li>'; }catch(e){} }
+function saveFile(name,blob){ try{ const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),5000); }catch(e){ toast('저장 실패'); } }
 function copyText(t,ok){ let p; try{ p=navigator.clipboard.writeText(t); }catch(e){ p=Promise.reject(e); }
-  p.then(()=>toast(ok||'복사했습니다')).catch(()=>{ const ta=document.createElement('textarea'); ta.value=t; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); let k=false; try{ k=document.execCommand('copy'); }catch(e){} ta.remove(); toast(k?(ok||'복사했습니다'):'복사하지 못했습니다'); }); }
+  p.then(()=>toast(ok||'복사 완료')).catch(()=>{ const ta=document.createElement('textarea'); ta.value=t; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); let k=false; try{ k=document.execCommand('copy'); }catch(e){} ta.remove(); toast(k?(ok||'복사 완료'):'복사 실패'); }); }
 function certText(c){ const o=[], D=c.discounts||[], ds=D.reduce((s,x)=>s+(+x.amount||0),0), on=c.product!=='und', pa=on?PROD[c.product].p[c.burial]*10000:0;
   o.push('[나만의장례] 후불제 상조 가입증서', c.client_name+' 님, 가입해 주셔서 고맙습니다.', '');
   o.push('· 증서 번호: '+c.cert_no, '· 가입일: '+fmtDot(c.joined_on));
   if(c.target_name||c.relation) o.push('· 모실 분: '+(c.target_name?c.target_name+' 님'+(c.relation?' ('+c.relation+')':''):c.relation));
-  o.push('· 상품: '+(on?PROD[c.product].n+' '+man(pa)+' ('+(c.burial==='bur'?'매장':'화장')+' 기준)':'상담 때 함께 정합니다 (무빈소장 139만 원 · 가족장 199만 원, 화장 기준)'));
+  o.push('· 상품: '+(on?PROD[c.product].n+' '+man(pa)+' ('+(c.burial==='bur'?'매장':'화장')+' 기준)':'상담 때 결정 (무빈소장 139만 원 · 가족장 199만 원, 화장 기준)'));
   if(D.length){ o.push('· 할인 내역'); D.forEach(x=>o.push('  - '+x.name+' −'+man(+x.amount)+(x.code?' (번호 '+x.code+')':''))); if(c.cond) o.push('  - 조건: '+c.cond); o.push('  → 할인 합계 −'+man(ds)+(on?' · 할인 뒤 상품 금액 '+man(Math.max(0,pa-ds)):'')); }
-  o.push('', '가입비 · 월 납입금이 없습니다. 미리 내시는 돈 없이 장례를 마친 뒤 한 번에 정산합니다.', '첫 견적이 끝 견적 · 부당한 추가 요금은 200% 돌려 드립니다.');
+  o.push('', '가입비 · 월 납입금이 없습니다.', '미리 내는 돈 없이 장례를 마친 뒤 정산합니다.', '첫 견적이 끝 견적 · 부당한 추가 요금은 200% 돌려 드립니다.');
   if(c.note) o.push('', c.note);
-  o.push('', '장례가 발생하시면 24시간 1661-4214로 전화 주시고, 증서 번호나 가입하신 분 성함을 말씀해 주십시오.');
+  o.push('', '장례가 발생하시면 1661-4214(24시간)로 전화 주십시오.', '증서 번호나 성함을 말씀해 주시면 됩니다.');
   o.push('담당 '+[c.owner_name,telFmt(c.owner_phone)].filter(Boolean).join(' '), 'www.myfuneral.co.kr · 카카오톡 @나만의장례');
   return o.join('\n'); }
 
@@ -1241,10 +1241,10 @@ async function drawCert(c){
 on(/^\/f$/,async(m,q)=>{
   frame({}); const st=q.has('s')?q.get('s'):'live', ms=q.get('m')==='s';
   V('<div class="stack"><div class="row" style="justify-content:space-between"><h2 class="sec-h">'+(ms?'정산서 발행':'장례 관리')+'</h2><a class="btn btn-p" href="#/f/new">'+ico('plus',20)+'장례 접수</a></div>'+
-    (ms?'<p class="note">정산서를 발행할 장례를 선택해 주십시오. 누르시면 바로 정산서 화면으로 이동합니다.</p>':'')+
+    (ms?'<p class="note">정산서를 발행할 장례를 선택하세요</p>':'')+
     '<div class="search">'+ico('search',22)+'<input class="in" id="fq" type="search" placeholder="고인 · 상주 · 전화 · 장례식장"></div>'+
     '<div class="tabs">'+[['live','진행 중'],['settled','정산 완료'],['','전체'],['cancel','취소']].map(([k,l])=>'<a href="#/f?s='+k+(ms?'&m=s':'')+'"'+(st===k?' aria-current="page"':'')+'>'+l+'</a>').join('')+'</div><div id="fl"><div class="spin"></div></div></div>');
-  const load=async v=>{ const r=await rpc('mf_funeral_list',{p_q:v,p_status:st,p_limit:100}); $('#fl').innerHTML=r.length?'<div class="list">'+r.map(f=>fRow(f,ms)).join('')+'</div>':'<div class="list"><p class="empty">'+(v?'조회된 장례가 없습니다.':'기록이 없습니다.')+'</p></div>'; };
+  const load=async v=>{ const r=await rpc('mf_funeral_list',{p_q:v,p_status:st,p_limit:100}); $('#fl').innerHTML=r.length?'<div class="list">'+r.map(f=>fRow(f,ms)).join('')+'</div>':'<div class="list"><p class="empty">'+(v?'조회된 장례 없음':'기록 없음')+'</p></div>'; };
   let t=0; $('#fq').addEventListener('input',e=>{ clearTimeout(t); t=setTimeout(()=>load(e.target.value.trim()).catch(fail),280); });
   await load('');
 });
@@ -1300,7 +1300,7 @@ async function funeralForm(f){
       '<p class="note" id="f-rn" hidden></p>'+
       '<div class="grid2"><div class="fld"><label class="lbl" for="f-cp">상주 연락처</label><input class="in" id="f-cp" type="tel" inputmode="tel" autocomplete="off"></div><div class="fld"><label class="lbl" for="f-rg">종교</label><select class="in" id="f-rg"><option value="">없음</option><option>기독교</option><option>천주교</option><option>불교</option><option>원불교</option><option>기타</option></select></div></div></section>'+
     '<section class="sec"><h2 class="sec-h"><span class="no">03</span>장례 방식 · 장소</h2>'+
-      '<div class="fld"><span class="lbl">상품 <span>(선택하시면 상품 구성이 자동으로 입력됩니다)</span></span><div class="seg" role="group" aria-label="상품"><button type="button" data-ty="nob">무빈소장<br><small>139만 원</small></button><button type="button" data-ty="fam">가족장<br><small>199만 원</small></button></div></div>'+
+      '<div class="fld"><span class="lbl">상품 <span>(선택 시 상품 구성 자동 입력)</span></span><div class="seg" role="group" aria-label="상품"><button type="button" data-ty="nob">무빈소장<br><small>139만 원</small></button><button type="button" data-ty="fam">가족장<br><small>199만 원</small></button></div></div>'+
       '<div class="fld"><span class="lbl">모시는 방식</span><div class="seg" role="group" aria-label="모시는 방식"><button type="button" data-fb="cre">화장</button><button type="button" data-fb="bur">매장</button></div></div>'+
       '<div class="grid2"><div class="fld"><label class="lbl" for="f-hl">장례식장</label><input class="in" id="f-hl" autocomplete="off"></div><div class="fld"><label class="lbl" for="f-rm">빈소 · 호실</label><input class="in" id="f-rm" autocomplete="off"></div></div>'+
       '<div class="grid2" id="f-crw"><div class="fld"><label class="lbl" for="f-cm">화장장</label><input class="in" id="f-cm" autocomplete="off"></div><div class="fld"><span class="lbl">관내 · 관외</span><div class="seg" role="group" aria-label="관내 관외"><button type="button" data-io="관내">관내</button><button type="button" data-io="관외">관외</button></div></div></div>'+
@@ -1326,19 +1326,19 @@ async function funeralForm(f){
   $('#bar').innerHTML='<div class="t"><span>합계</span><b id="f-tot">0원</b></div><button type="button" class="btn btn-p" id="f-save">저장</button>';
   const touch=()=>{ dirty=true; paint(); };
   /* 사전 가입 연결 */
-  const drawLink=()=>{ $('#f-link').innerHTML=f.consult_id?'<div class="cpres"><div class="row" style="justify-content:space-between"><b>'+esc(f._cert||'가입증서')+'</b><button type="button" class="btn btn-g" id="f-unlink">연결 해제</button></div><span class="note">사전 가입 내역이 이 장례와 연결되었습니다. 할인 · 상품 정보를 불러왔습니다.</span></div>'
-      :'<button type="button" class="btn btn-l" id="f-pick">가입자 불러오기</button><span class="note">사전 상담 · 가입증서가 있으면 불러와 주십시오.</span>';
+  const drawLink=()=>{ $('#f-link').innerHTML=f.consult_id?'<div class="cpres"><div class="row" style="justify-content:space-between"><b>'+esc(f._cert||'가입증서')+'</b><button type="button" class="btn btn-g" id="f-unlink">연결 해제</button></div><span class="note">사전 가입 내역 연결됨 · 할인 · 상품 정보 불러옴</span></div>'
+      :'<button type="button" class="btn btn-l" id="f-pick">가입자 불러오기</button><span class="note">사전 상담 · 가입증서가 있으면 불러오세요</span>';
     if($('#f-unlink')) $('#f-unlink').onclick=()=>{ f.consult_id=null; f._cert=''; touch(); drawLink(); };
     if($('#f-pick')) $('#f-pick').onclick=pickConsult; };
   const pickConsult=()=>sheet('<h2>가입자 불러오기</h2><div class="search">'+ico('search',22)+'<input class="in" id="pk-q" type="search" placeholder="고객명 · 연락처 · 증서 번호"></div><div id="pk-r"></div><button type="button" class="btn btn-l" data-close>닫기</button>',(el,close)=>{
     $('[data-close]',el).onclick=close; let t=0;
     $('#pk-q',el).oninput=e=>{ clearTimeout(t); const v=e.target.value.trim(); t=setTimeout(async()=>{ if(v.length<2){ $('#pk-r',el).innerHTML=''; return; } const r=await rpc('mf_consult_list',{p_q:v,p_status:'active',p_limit:20});
-      $('#pk-r',el).innerHTML=r.length?'<div class="list">'+r.map(c=>'<button type="button" class="li" style="border-left:0;border-right:0;border-bottom:0;background:none;text-align:left;width:100%;cursor:pointer" data-cid="'+c.id+'"><b>'+esc(c.client_name)+' 님</b><span class="s">'+esc([c.target_name&&'모실 분 '+c.target_name,PRODN[c.product],c.cert_no].filter(Boolean).join(' · '))+'</span><span class="r">'+esc(fmtDot(c.joined_on))+'</span></button>').join('')+'</div>':'<p class="empty">가입자 중 일치하는 분이 없습니다.</p>';
+      $('#pk-r',el).innerHTML=r.length?'<div class="list">'+r.map(c=>'<button type="button" class="li" style="border-left:0;border-right:0;border-bottom:0;background:none;text-align:left;width:100%;cursor:pointer" data-cid="'+c.id+'"><b>'+esc(c.client_name)+' 님</b><span class="s">'+esc([c.target_name&&'모실 분 '+c.target_name,PRODN[c.product],c.cert_no].filter(Boolean).join(' · '))+'</span><span class="r">'+esc(fmtDot(c.joined_on))+'</span></button>').join('')+'</div>':'<p class="empty">일치하는 가입자 없음</p>';
       $$('[data-cid]',el).forEach(b=>b.onclick=async()=>{ const c=await rpc('mf_consult_get',{p_id:+b.dataset.cid}); close();
         f.consult_id=c.id; f._cert=c.cert_no; if(!f.deceased_name) f.deceased_name=c.target_name||''; if(!f.chief_name){ f.chief_name=c.client_name; f.chief_phone=c.client_phone; }
         if(c.product!=='und'&&!d.type){ d.type=c.product; d.bur=c.burial; Object.assign(d.cost,BASE(c.product,c.burial)); }
         if(!d.discounts.length) d.discounts=(c.discounts||[]).map(x=>Object.assign({},x));
-        funeralForm(f); dirty=true; toast(c.client_name+' 님 가입 내역을 불러왔습니다'); }); },250); }; });
+        funeralForm(f); dirty=true; toast(c.client_name+' 님 가입 내역 불러오기 완료'); }); },250); }; });
   drawLink();
   /* 글 칸 */
   const T=[['#f-so',f,'start_on'],['#f-dn',f,'deceased_name'],['#f-cn',f,'chief_name'],['#f-cp',f,'chief_phone'],['#f-ag',d,'age'],['#f-da',d,'died_at'],['#f-dpn',d,'died_place'],['#f-cr',d,'chief_rel'],['#f-rg',d,'religion'],
@@ -1351,8 +1351,8 @@ async function funeralForm(f){
   const segs=[['fs',f,'status'],['sx',d,'sex'],['dp',d,'died_place_t'],['fb',d,'bur'],['io',d,'inout'],['py',d,'pay']];
   segs.forEach(([a,o,k])=>$$('[data-'+a+']').forEach(b=>b.onclick=()=>{ const v=b.dataset[a]; if(a==='fb'){ setBur(v); return; } o[k]=(o[k]===v&&a!=='fs')?'':v; touch(); }));
   $$('[data-ty]').forEach(b=>b.onclick=async()=>{ const t=b.dataset.ty; if(d.type===t) return;
-    const filled=d.cost.coffin||d.cost.shroud; if(filled&&!(await ask('상품 구성으로 다시 입력하시겠습니까?',(t==='nob'?'무빈소장':'가족장')+' 관 · 수의 · 입관 · 차량 · 도우미 · 상복을 상품 구성대로 되돌립니다. 직접 선택하신 내용은 변경됩니다.','다시 입력'))) { d.type=t; touch(); return; }
-    d.type=t; Object.assign(d.cost,BASE(t,d.bur)); syncCost(); touch(); toast((t==='nob'?'무빈소장':'가족장')+' 상품 구성으로 입력했습니다'); });
+    const filled=d.cost.coffin||d.cost.shroud; if(filled&&!(await ask('상품 구성으로 다시 입력',(t==='nob'?'무빈소장':'가족장')+' 관 · 수의 · 입관 · 차량 · 도우미 · 상복을 상품 구성대로 되돌림 · 직접 고른 내용은 바뀜','다시 입력'))) { d.type=t; touch(); return; }
+    d.type=t; Object.assign(d.cost,BASE(t,d.bur)); syncCost(); touch(); toast((t==='nob'?'무빈소장':'가족장')+' 상품 구성 입력 완료'); });
   const setBur=b=>{ if(d.bur===b) return; d.bur=b; const m={c1:'c3',c2:'c3',c3:'c1',c4:'c1',c5:'c1'}; const oc=opt('coffin',d.cost.coffin); if(oc&&oc[3]!==b) d.cost.coffin=m[d.cost.coffin];
     if(b==='bur'&&d.cost.ipgwan==='i1') d.cost.ipgwan='i3'; if(b==='cre'&&d.cost.ipgwan==='i3') d.cost.ipgwan='i1'; syncCost(); touch(); };
   /* 일정 */
@@ -1377,24 +1377,24 @@ async function funeralForm(f){
   syncCost();
   function paint(){
     $$('[data-fs]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.fs===f.status)));
-    if(!can('settle')) $$('[data-fs=settled]').forEach(b=>{ if(f.status!=='settled'){ b.disabled=true; b.title='정산 완료 처리 권한이 없습니다'; } });
+    if(!can('settle')) $$('[data-fs=settled]').forEach(b=>{ if(f.status!=='settled'){ b.disabled=true; b.title='정산 완료 처리 권한 없음'; } });
     [['sx',d.sex],['dp',d.died_place_t],['fb',d.bur],['io',d.inout],['py',d.pay],['ty',d.type]].forEach(([a,v])=>$$('[data-'+a+']').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[a]===v))));
     $$('[data-fam]').forEach(el=>{ el.hidden=d.type!=='fam'; }); $('#f-crw').hidden=d.bur==='bur';
-    $('#f-svc').innerHTML=d.type?'<table class="tbl"><tbody>'+SVC_ROWS(d.type==='fam').map((r,i)=>'<tr><td><b>'+r[0]+'</b> '+r[1]+'<small>'+r[2]+'</small></td><td class="v">필수</td></tr>').join('')+'</tbody></table>':'<p class="note">상품을 선택하시면 필수 항목(장례지도사 · 입관지도사 · 관 · 입관용품)이 표시됩니다. 금액은 상품 금액에 포함되어 있습니다.</p>';
+    $('#f-svc').innerHTML=d.type?'<table class="tbl"><tbody>'+SVC_ROWS(d.type==='fam').map((r,i)=>'<tr><td><b>'+r[0]+'</b> '+r[1]+'<small>'+r[2]+'</small></td><td class="v">필수</td></tr>').join('')+'</tbody></table>':'<p class="note">상품 선택 시 필수 항목(장례지도사 · 입관지도사 · 관 · 입관용품) 표시 · 금액은 상품 금액에 포함</p>';
     const L=costLines(d), tot=costTotal(d); $('#f-tot').textContent=sgn(tot);
     $('#f-lines').innerHTML=L.length?'<table class="tbl fx"><colgroup><col class="g"><col><col class="v"></colgroup><thead><tr><th>구분</th><th>내용</th><th style="text-align:right">금액</th></tr></thead><tbody>'+L.map(l=>'<tr'+(l.v<0?' class="minus"':'')+'><td class="nw">'+esc(l.g)+'</td><td>'+nwj(l.t)+(l.s?'<small>'+nwj(l.s)+'</small>':'')+'</td><td class="v">'+(l.req?'필수':esc(sgn(l.v)))+'</td></tr>').join('')+'</tbody><tfoot><tr><td colspan="2">합계</td><td class="v">'+esc(sgn(tot))+'</td></tr></tfoot></table>':'';
   }
   paint(); dirty=false;
   $('#f-save').onclick=async()=>{ const er=$('#f-err'); er.hidden=true;
     const cps=d.discounts.filter(x=>x.kind==='cp');
-    const bad=!f.deceased_name.trim()&&!f.chief_name.trim()?'고인 또는 상주 성함을 입력해 주십시오.':(cps.some(x=>!CP_RE.test(x.code||''))?'할인권 번호를 확인해 주십시오 (MF-숫자 6자리-영문 4자리).':
-      (d.cost.ex.some(e=>(e.n||'').trim()&&isNaN(amt(e.a)))||isNaN(amt(d.cost.urn_amt))?'금액은 숫자로 입력해 주십시오 (30 = 30만 원).':''));
+    const bad=!f.deceased_name.trim()&&!f.chief_name.trim()?'고인 또는 상주 성함을 입력하세요':(cps.some(x=>!CP_RE.test(x.code||''))?'할인권 번호를 확인하세요 (MF-숫자 6자리-영문 4자리)':
+      (d.cost.ex.some(e=>(e.n||'').trim()&&isNaN(amt(e.a)))||isNaN(amt(d.cost.urn_amt))?'금액은 숫자로 입력하세요 (30 = 30만 원)':''));
     if(bad){ er.hidden=false; er.textContent=bad; er.scrollIntoView({block:'center'}); return; }
     const b=$('#f-save'); b.disabled=true;
     const data=JSON.parse(JSON.stringify(d)); data.cost.ex=data.cost.ex.filter(e=>(e.n||'').trim()||(e.a||'').trim());
     try{ const r=await rpc('mf_funeral_save',{p:{id:f.id,consult_id:f.consult_id,status:f.status,deceased_name:f.deceased_name.trim(),chief_name:f.chief_name.trim(),chief_phone:telFmt(f.chief_phone),
         start_on:isoOk(f.start_on)?f.start_on:null,total:costTotal(d),owner_id:isMgr()?(f.owner_id||ME.id):null,data}});
-      dirty=false; toast(isNew?'접수되었습니다':'저장되었습니다'); go('#/f/'+r.id); }
+      dirty=false; toast(isNew?'접수 완료':'저장 완료'); go('#/f/'+r.id); }
     catch(x){ er.hidden=false; er.textContent=x.message; er.scrollIntoView({block:'center'}); b.disabled=false; } };
 }
 
@@ -1414,12 +1414,12 @@ on(/^\/f\/(\d+)$/,async m=>{
     '<div class="grid2">'+(canEdit(f)?'<a class="btn btn-p" href="#/f/'+f.id+'/edit">장례 정보 수정</a>':'<span class="note ro">열람 전용</span>')+'<button class="btn btn-l" id="b-sch">일정 글 복사</button></div>'+
     '<div class="grid2" style="margin-top:8px"><a class="btn btn-l" href="#/f/'+f.id+'/cs">장례 상담서 출력</a><a class="btn btn-l" href="#/f/'+f.id+'/sc">장례 일정표 출력</a></div></section>'+
     (sch?'<section class="sec"><h2 class="sec-h">일정</h2><dl class="kv">'+sch+'</dl></section>':'')+
-    '<section class="sec"><h2 class="sec-h">비용</h2>'+(L.length?'<table class="tbl fx"><colgroup><col class="g"><col><col class="v"></colgroup><thead><tr><th>구분</th><th>내용</th><th style="text-align:right">금액</th></tr></thead><tbody>'+L.map(l=>'<tr'+(l.v<0?' class="minus"':'')+'><td class="nw">'+esc(l.g)+'</td><td>'+nwj(l.t)+(l.s?'<small>'+nwj(l.s)+'</small>':'')+'</td><td class="v">'+(l.req?'필수':esc(sgn(l.v)))+'</td></tr>').join('')+'</tbody><tfoot><tr><td colspan="2">합계</td><td class="v">'+esc(sgn(tot))+'</td></tr></tfoot></table>':'<p class="note">아직 입력된 비용이 없습니다.</p>')+
+    '<section class="sec"><h2 class="sec-h">비용</h2>'+(L.length?'<table class="tbl fx"><colgroup><col class="g"><col><col class="v"></colgroup><thead><tr><th>구분</th><th>내용</th><th style="text-align:right">금액</th></tr></thead><tbody>'+L.map(l=>'<tr'+(l.v<0?' class="minus"':'')+'><td class="nw">'+esc(l.g)+'</td><td>'+nwj(l.t)+(l.s?'<small>'+nwj(l.s)+'</small>':'')+'</td><td class="v">'+(l.req?'필수':esc(sgn(l.v)))+'</td></tr>').join('')+'</tbody><tfoot><tr><td colspan="2">합계</td><td class="v">'+esc(sgn(tot))+'</td></tr></tfoot></table>':'<p class="note">입력된 비용 없음</p>')+
     '<p class="note">'+esc([d.pay,d.paid?'결제 완료':'결제 대기'].filter(Boolean).join(' · '))+'</p>'+(d.type?'<div class="grid2"><a class="btn btn-p" href="#/f/'+f.id+'/s">정산서 발행 · 전송</a><button class="btn btn-l" id="b-cost">비용 글 복사</button></div>':'<button class="btn btn-l" id="b-cost">비용 글 복사</button>')+'</section>'+
     (d.memo?'<section class="sec"><h2 class="sec-h">메모</h2><p style="white-space:pre-wrap">'+esc(d.memo)+'</p></section>':'')+
     '<section class="sec"><h2 class="sec-h">기록</h2><ul class="log" id="lg"><li>불러오는 중…</li></ul></section></div>');
-  $('#b-sch').onclick=()=>copyText(schText(f),'일정 글을 복사했습니다');
-  $('#b-cost').onclick=()=>{ const o=['[나만의장례] 故 '+(f.deceased_name||'')+' 님 장례 비용']; L.forEach(l=>o.push('· '+l.g+' '+l.t+' — '+(l.req?'필수':sgn(l.v)))); o.push('합계 '+sgn(tot),'','첫 견적이 끝 견적 · 부당한 추가 요금은 200% 돌려 드립니다.','장례식장 시설 · 음식 · 화장장 · 장지 비용은 사용하신 만큼 별도입니다.','나만의장례 24시간 1661-4214'); copyText(o.join('\n'),'비용 글을 복사했습니다'); };
+  $('#b-sch').onclick=()=>copyText(schText(f),'일정 글 복사 완료');
+  $('#b-cost').onclick=()=>{ const o=['[나만의장례] 故 '+(f.deceased_name||'')+' 님 장례 비용']; L.forEach(l=>o.push('· '+l.g+' '+l.t+' — '+(l.req?'필수':sgn(l.v)))); o.push('합계 '+sgn(tot),'','첫 견적이 끝 견적 · 부당한 추가 요금은 200% 돌려 드립니다.','장례식장 시설 · 음식 · 화장장 · 장지 비용은 사용하신 만큼 별도입니다.','나만의장례 24시간 1661-4214'); copyText(o.join('\n'),'비용 글 복사 완료'); };
   showLog('funeral:'+f.id);
 });
 
@@ -1582,25 +1582,25 @@ function settleModel(f){ const d=f.data||{}, t=d.type, fam=t==='fam', C=d.cost||
 on(/^\/f\/(\d+)\/s$/,async m=>{
   frame({title:'정산서',back:'/f/'+m[1]});
   const f=await rpc('mf_funeral_get',{p_id:+m[1]}); const d=f.data||{};
-  if(!d.type){ V('<div class="stack"><section class="sec"><p>상품(무빈소장 · 가족장)을 먼저 선택해 주십시오.</p><a class="btn btn-p" href="#/f/'+f.id+'/edit">장례 정보 수정</a></section></div>'); return; }
+  if(!d.type){ V('<div class="stack"><section class="sec"><p>상품(무빈소장 · 가족장)을 먼저 선택하세요</p><a class="btn btn-p" href="#/f/'+f.id+'/edit">장례 정보 수정</a></section></div>'); return; }
   const M=settleModel(f), txt=SD.text(M);
   V('<div class="stack"><section class="sec"><div class="row" style="justify-content:space-between"><h2 class="sec-h">故 '+esc(f.deceased_name||'')+' 님</h2><b class="big-total" style="font-size:22px">'+esc(won(M.T))+'</b></div>'+
     '<p class="note" id="s-pg"></p><p class="warn" id="s-warn" hidden></p>'+
     '<div class="stack" style="gap:8px">'+(CAN_SHARE?'<button class="btn btn-p btn-lg" id="s-share">문자 · 카카오톡 전송 (정산서 + 글)</button>':'')+
     '<div class="grid2"><button class="btn btn-l" id="s-img">이미지 저장</button><button class="btn btn-l" id="s-print">인쇄 · PDF</button></div><button class="btn btn-l" id="s-copy">안내 글 복사</button></div>'+
-    '<p class="note">결제 방법 · 결제일은 「장례 정보 수정 → 07 정산」에서 변경하실 수 있습니다.'+(SETTINGS.bank?'':' 입금 계좌는 본사가 「운영 관리 → 회사 설정」에서 등록하면 표시됩니다.')+'</p></section>'+
+    '<p class="note">결제 방법 · 결제일 변경: 「장례 정보 수정 → 07 정산」'+(SETTINGS.bank?'':' 입금 계좌: 본사가 「운영 관리 → 회사 설정」에서 등록 시 표시')+'</p></section>'+
     '<div class="spv" id="spv"><div class="doc" id="sheets"></div></div></div>');
   if(document.fonts&&document.fonts.ready) await document.fonts.ready;
   const r=SD.build($('#sheets'),M); $('#s-pg').textContent='A4 '+r.pages+'장 · 정산 번호 '+M.no;
-  if(r.bad.length){ $('#s-warn').hidden=false; $('#s-warn').textContent='칸을 넘는 글이 있습니다: '+r.bad.join(', '); }
+  if(r.bad.length){ $('#s-warn').hidden=false; $('#s-warn').textContent='칸을 넘는 글: '+r.bad.join(', '); }
   const scale=()=>{ const box=$('#spv'), sc=$('#sheets'); if(!box||!sc) return; const w=box.clientWidth-20, k=Math.min(1,w/sc.offsetWidth); sc.style.transform='scale('+k+')'; box.style.height=(sc.offsetHeight*k+20)+'px'; };
   scale(); requestAnimationFrame(scale);
   const nm=i=>'나만의장례_정산서_'+String(f.chief_name||f.deceased_name||'').replace(/[\\/:*?"<>|\s]/g,'')+(r.pages>1?'_'+(i+1)+'쪽':'')+'.png';
   const blobs=()=>Promise.all($$('#sheets .page').map(p=>new Promise(res=>pageCanvas(p,1654).toBlob(res,'image/png'))));
-  if($('#s-share')) $('#s-share').onclick=()=>{ try{ navigator.clipboard.writeText(txt).catch(()=>{}); }catch(e){} blobs().then(bs=>navigator.share({files:bs.map((b,i)=>new File([b],nm(i),{type:'image/png'})),text:txt,title:'나만의장례 장례 정산서'})).then(()=>toast('전송했습니다 · 카카오톡에서 글이 보이지 않으면 붙여 넣어 주십시오')).catch(e=>{ if(e&&e.name!=='AbortError') toast('공유할 수 없습니다. 이미지를 저장한 뒤 보내 주십시오'); }); };
-  $('#s-img').onclick=()=>blobs().then(bs=>{ bs.forEach((b,i)=>setTimeout(()=>saveFile(nm(i),b),i*400)); toast(bs.length>1?'정산서 이미지 '+bs.length+'장을 저장했습니다':'정산서 이미지를 저장했습니다'); }).catch(()=>toast('이미지를 생성하지 못했습니다'));
+  if($('#s-share')) $('#s-share').onclick=()=>{ try{ navigator.clipboard.writeText(txt).catch(()=>{}); }catch(e){} blobs().then(bs=>navigator.share({files:bs.map((b,i)=>new File([b],nm(i),{type:'image/png'})),text:txt,title:'나만의장례 장례 정산서'})).then(()=>toast('전송 완료 · 카카오톡에 글이 없으면 붙여 넣으세요')).catch(e=>{ if(e&&e.name!=='AbortError') toast('공유 불가 · 이미지 저장 후 보내세요'); }); };
+  $('#s-img').onclick=()=>blobs().then(bs=>{ bs.forEach((b,i)=>setTimeout(()=>saveFile(nm(i),b),i*400)); toast(bs.length>1?'정산서 이미지 '+bs.length+'장 저장 완료':'정산서 이미지 저장 완료'); }).catch(()=>toast('이미지 생성 실패'));
   $('#s-print').onclick=()=>{ $('#print-host').className='doc'; $('#print-host').innerHTML=$('#sheets').innerHTML; setTimeout(()=>window.print(),80); };
-  $('#s-copy').onclick=()=>copyText(txt,'정산서 글을 복사했습니다');
+  $('#s-copy').onclick=()=>copyText(txt,'정산서 글 복사 완료');
 });
 
 /* ══ 서식 출력 (2026-12-09) : 장례 상담서 (A4 4장) · 장례 일정표 (A4 1장) ══
@@ -1659,7 +1659,7 @@ const DOCX=(()=>{ const e=esc;
     root.querySelectorAll('th,td,.flow .bd p,.memo i,.conf,.sct td span,.sct td b').forEach(el=>{ if(el.scrollWidth<=el.clientWidth+1) return; let fs=parseFloat(getComputedStyle(el).fontSize);
       while(el.scrollWidth>el.clientWidth+1&&fs>9.4){ fs-=0.4; el.style.fontSize=fs+'px'; }
       if(el.scrollWidth>el.clientWidth+1) bad.push(el.textContent.trim().slice(0,20)); });
-    root.querySelectorAll('.page').forEach((p,i)=>{ if(p.scrollHeight>p.clientHeight+1) bad.push((i+1)+'쪽이 넘칩니다'); });
+    root.querySelectorAll('.page').forEach((p,i)=>{ if(p.scrollHeight>p.clientHeight+1) bad.push((i+1)+'쪽 넘침'); });
     return bad; }
   return {e,cb,box,gp,td,dp,tp,hm,yr,LOGO_BIG,LOGO_SM,foot,sh,CG4,lis,am,fit};
 })();
@@ -1837,22 +1837,22 @@ async function docPage(o){ const P=o.P, K=o.kind==='cs'?CSDOC:SCDOC;
     '<p class="note" id="d-pg"></p><p class="warn" id="d-warn" hidden></p>'+
     '<div class="stack" style="gap:8px">'+(o.txt&&CAN_SHARE?'<button class="btn btn-p btn-lg" id="d-share">문자 · 카카오톡 전송 (일정표 + 안내 글)</button>':'')+
     '<div class="grid2"><button class="btn '+(o.txt&&CAN_SHARE?'btn-l':'btn-p')+'" id="d-print">인쇄 · PDF</button><button class="btn btn-l" id="d-img">이미지 저장</button></div>'+(o.txt?'<button class="btn btn-l" id="d-copy">안내 글 복사</button>':'')+'</div>'+
-    '<p class="note">인쇄할 때 용지 A4 · 여백 없음 · 배경 그래픽을 켜 주십시오.'+(o.kind==='cs'?' 빈칸은 상담하시면서 직접 적어 주십시오.':'')+'</p></section>'+
+    '<p class="note">용지 A4 · 여백 없음 · 배경 그래픽 켜고 인쇄하세요'+(o.kind==='cs'?' 빈칸은 상담하며 직접 적으세요':'')+'</p></section>'+
     '<div class="spv" id="dpv"><div class="cs" id="dsh"></div></div></div>');
   try{ if(document.fonts&&document.fonts.load) await Promise.all(['500 13px "Noto Sans KR"','700 13px "Noto Sans KR"','700 20px "Noto Serif KR"'].map(f=>document.fonts.load(f,'가나다장례상담서일정표').catch(()=>null))); if(document.fonts&&document.fonts.ready) await document.fonts.ready; }catch(e){}
   const scale=()=>{ const box=$('#dpv'), sc=$('#dsh'); if(!box||!sc) return; const w=box.clientWidth-20, k=Math.min(1,w/sc.offsetWidth); sc.style.transform='scale('+k+')'; box.style.height=(sc.offsetHeight*k+20)+'px'; };
   const draw=()=>{ const sc=$('#dsh'); if(!sc) return; sc.style.transform='none'; const r=K.build(sc,P);
     $('#d-pg').textContent='A4 '+r.pages+'장'+(o.info?' · '+o.info:'')+(P.type?' · '+(P.type==='fam'?'가족장':'무빈소장'):'');
-    const w=$('#d-warn'); w.hidden=!r.bad.length; w.textContent=r.bad.length?'칸을 넘는 글이 있습니다: '+r.bad.join(', '):''; scale(); };
+    const w=$('#d-warn'); w.hidden=!r.bad.length; w.textContent=r.bad.length?'칸을 넘는 글: '+r.bad.join(', '):''; scale(); };
   if(o.pick){ const seg=$$('[data-dt]'); const paint=()=>seg.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.dt===P.type)));
     seg.forEach(b=>b.onclick=()=>{ P.type=b.dataset.dt; paint(); draw(); }); if(!P.type) P.type='fam'; paint(); }
   draw(); requestAnimationFrame(scale);
   const nm=i=>o.name+(K===CSDOC?'_'+(i+1)+'쪽':'')+'.png';
   const blobs=()=>Promise.all($$('#dsh .page').map(p=>new Promise(res=>pageCanvas(p,1654).toBlob(res,'image/png'))));
   $('#d-print').onclick=()=>{ const h=$('#print-host'); h.className='cs'; h.innerHTML=$('#dsh').innerHTML; setTimeout(()=>window.print(),80); };
-  $('#d-img').onclick=()=>blobs().then(bs=>{ bs.forEach((b,i)=>setTimeout(()=>saveFile(nm(i),b),i*400)); toast(bs.length>1?'이미지 '+bs.length+'장을 저장했습니다':'이미지를 저장했습니다'); }).catch(()=>toast('이미지를 생성하지 못했습니다'));
-  if($('#d-copy')) $('#d-copy').onclick=()=>copyText(o.txt,'일정 글을 복사했습니다');
-  if($('#d-share')) $('#d-share').onclick=()=>{ try{ navigator.clipboard.writeText(o.txt).catch(()=>{}); }catch(e){} blobs().then(bs=>navigator.share({files:bs.map((b,i)=>new File([b],nm(i),{type:'image/png'})),text:o.txt,title:'나만의장례 장례 일정표'})).then(()=>toast('전송했습니다 · 카카오톡에서 글이 보이지 않으면 붙여 넣어 주십시오')).catch(e=>{ if(e&&e.name!=='AbortError') toast('공유할 수 없습니다. 이미지를 저장한 뒤 보내 주십시오'); }); };
+  $('#d-img').onclick=()=>blobs().then(bs=>{ bs.forEach((b,i)=>setTimeout(()=>saveFile(nm(i),b),i*400)); toast(bs.length>1?'이미지 '+bs.length+'장 저장 완료':'이미지 저장 완료'); }).catch(()=>toast('이미지 생성 실패'));
+  if($('#d-copy')) $('#d-copy').onclick=()=>copyText(o.txt,'일정 글 복사 완료');
+  if($('#d-share')) $('#d-share').onclick=()=>{ try{ navigator.clipboard.writeText(o.txt).catch(()=>{}); }catch(e){} blobs().then(bs=>navigator.share({files:bs.map((b,i)=>new File([b],nm(i),{type:'image/png'})),text:o.txt,title:'나만의장례 장례 일정표'})).then(()=>toast('전송 완료 · 카카오톡에 글이 없으면 붙여 넣으세요')).catch(e=>{ if(e&&e.name!=='AbortError') toast('공유 불가 · 이미지 저장 후 보내세요'); }); };
 }
 const docName=(k,n)=>'나만의장례_'+(k==='cs'?'장례상담서':'장례일정표')+(n?'_'+String(n).replace(/[\\/:*?"<>|\s]/g,''):'');
 on(/^\/f\/(\d+)\/(cs|sc)$/,async m=>{ const k=m[2]; frame({title:k==='cs'?'장례 상담서':'장례 일정표',back:'/f/'+m[1],wide:true});
@@ -1864,22 +1864,22 @@ on(/^\/p\/(cs|sc)$/,async(m,q)=>{ const k=m[1]; frame({title:k==='cs'?'장례 �
   await docPage({kind:k,P:pBlank(q.get('t')),pick:true,name:docName(k,'빈서식'),info:'빈 서식'}); });
 on(/^\/forms$/,async()=>{ frame({});
   V('<div class="stack"><div class="pg-h"><h2 class="sec-h">서식 출력</h2></div>'+
-    '<p class="note">장례 기록을 고르시면 입력한 내용이 채워진 서식이 나옵니다. 빈 서식은 손으로 적어 쓰실 때 출력해 주십시오.</p>'+
+    '<p class="note">장례 기록 선택 → 입력 내용이 채워진 서식 · 손으로 적을 때는 빈 서식 출력</p>'+
     '<section class="sec"><h2 class="sec-h">빈 서식</h2><div class="stack" style="gap:8px"><a class="btn btn-l" href="#/p/cs?t=fam">장례 상담서 · 가족장 (A4 4장)</a><a class="btn btn-l" href="#/p/cs?t=nob">장례 상담서 · 무빈소장 (A4 4장)</a><a class="btn btn-l" href="#/p/sc">장례 일정표 (A4 1장)</a></div></section>'+
     '<section class="sec"><h2 class="sec-h">진행 중인 장례로 출력</h2><div id="fm-l"><div class="spin"></div></div></section></div>');
   const r=await rpc('mf_funeral_list',{p_q:'',p_status:'live',p_limit:50});
   $('#fm-l').innerHTML=r.length?'<div class="list">'+r.map(f=>'<div class="li"><b>故 '+esc(f.deceased_name||'(이름 전)')+(f.chief_name?' <span class="muted" style="font-weight:400">· 상주 '+esc(f.chief_name)+'</span>':'')+'</b><span class="s">'+esc([f.hall,f.start_on?fmtMD(f.start_on):'',f.owner_name].filter(Boolean).join(' · '))+'</span><span class="fm-b"><a class="btn btn-l" href="#/f/'+f.id+'/cs">상담서</a><a class="btn btn-l" href="#/f/'+f.id+'/sc">일정표</a></span></div>').join('')+'</div>'
-    :'<p class="empty">진행 중인 장례가 없습니다.</p>'; });
+    :'<p class="empty">진행 중인 장례 없음</p>'; });
 
 /* ══ 가입증서 · 할인권 발급 (2026-12-09) : 가입증서만 / 할인권만 / 함께 ══ */
 const CP_CH_URL='https://pf.kakao.com/_BxnMxhX/friend';
 const CP_RULES=['무빈소장 · 가족장으로 장례를 진행할 때 정산 금액에서 10만 원을 할인해 드립니다.','카카오톡 채널 @나만의장례 친구에게 드리는 할인권이며, 현장에서 채널 친구를 확인합니다.','기한 없이 쓰실 수 있고, 수급자 · 국가유공자 할인과 함께 쓰실 수 있습니다.','장례 한 번에 한 장만 쓸 수 있고, 현금으로 바꿀 수 없습니다.'];
 on(/^\/issue$/,()=>{ frame({});
   V('<div class="stack"><div class="pg-h"><h2 class="sec-h">가입증서 · 할인권 발급</h2></div>'+
-    '<p class="note">번호는 발급할 때마다 겹치지 않게 무작위로 만들어집니다. 필요한 것만 따로 발급하실 수 있습니다.</p>'+
-    '<div class="iss"><a class="iss-c" href="#/c/new?only=cert"><b>가입증서만 발급</b><span>후불제 상조 가입증서 · 증서 번호 MF-G-날짜-4자리</span><em>가입하신 분 · 상품 · 할인을 적으면 증서가 만들어집니다</em></a>'+
-    (can('coupon')?'<a class="iss-c" href="#/k/new"><b>할인권만 발급</b>':'<div hidden>')+'<span>사전 상담 감사 할인권 10만 원 · 번호 MF-날짜-4자리</span><em>받으실 분 성함만 적으면 바로 발급됩니다</em>'+(can('coupon')?'</a>':'</div>')+
-    '<a class="iss-c" href="#/c/new?cp=1"><b>가입증서 + 할인권 함께</b><span>가입증서에 할인권 번호가 함께 적힙니다</span><em>할인 칸의 「사전 상담 감사 할인권」이 미리 체크됩니다</em></a></div></div>'); });
+    '<p class="note">번호 자동 생성 · 중복 없음 · 필요한 것만 따로 발급</p>'+
+    '<div class="iss"><a class="iss-c" href="#/c/new?only=cert"><b>가입증서만 발급</b><span>후불제 상조 가입증서 · 증서 번호 MF-G-날짜-4자리</span><em>가입 고객 · 상품 · 할인 입력 → 증서 발급</em></a>'+
+    (can('coupon')?'<a class="iss-c" href="#/k/new"><b>할인권만 발급</b>':'<div hidden>')+'<span>사전 상담 감사 할인권 10만 원 · 번호 MF-날짜-4자리</span><em>받는 분 성함만 입력하면 바로 발급</em>'+(can('coupon')?'</a>':'</div>')+
+    '<a class="iss-c" href="#/c/new?cp=1"><b>가입증서 + 할인권 함께</b><span>가입증서에 할인권 번호 함께 표시</span><em>할인 칸 「사전 상담 감사 할인권」 자동 체크</em></a></div></div>'); });
 
 /* 할인권 그림 (홈페이지 비용 계산 「할인권 이미지 저장」과 같은 모양) */
 function cpWrapT(x,t,maxW){ const out=[]; let cur=''; t.split(' ').forEach(wd=>{ const nx=cur?cur+' '+wd:wd; if(cur&&x.measureText(nx).width>maxW){ out.push(cur); cur=wd; } else cur=nx; }); if(cur) out.push(cur); return out; }
@@ -1906,9 +1906,9 @@ async function drawCoupon(r){ const W=1080, c=document.createElement('canvas'), 
   return c; }
 const cpText=r=>['[나만의장례] 사전 상담 감사 할인권',((r.client_name||'').trim()?r.client_name.trim()+' 고객님, ':'')+'상담해 주셔서 감사합니다.','',
   '· 할인권 번호: '+r.code,'· 발급일: '+fmtKo(r.issued_on||''),'· 할인 금액: 100,000원','',...CP_RULES.map(t=>'※ '+t),'',
-  '카카오톡 채널 친구 추가: '+CP_CH_URL,'장례가 발생하시면 24시간 1661-4214로 전화 주시고, 할인권 번호를 말씀해 주십시오.','www.myfuneral.co.kr'].join('\n');
+  '카카오톡 채널 친구 추가: '+CP_CH_URL,'장례가 발생하시면 1661-4214(24시간)로 전화 주십시오.','할인권 번호를 말씀해 주시면 됩니다.','www.myfuneral.co.kr'].join('\n');
 on(/^\/k\/new$/,()=>{ frame({title:'할인권 발급',back:'/k'});
-  if(!can('coupon')){ V('<div class="stack"><section class="sec"><p>할인권 발급 권한이 없습니다. 본사에 요청해 주십시오.</p></section></div>'); return; }
+  if(!can('coupon')){ V('<div class="stack"><section class="sec"><p>할인권 발급 권한 없음 · 본사에 요청하세요</p></section></div>'); return; }
   let code=newCoupon();
   V('<form class="stack" id="kf" novalidate><section class="sec"><h2 class="sec-h"><span class="no">01</span>받으실 분</h2>'+
     '<div class="grid2"><div class="fld"><label class="lbl" for="kn2">고객 성함</label><input class="in" id="kn2" autocomplete="off"></div><div class="fld"><label class="lbl" for="kp2">연락처 <span>(선택)</span></label><input class="in" id="kp2" type="tel" inputmode="tel" autocomplete="off" placeholder="010-0000-0000"></div></div></section>'+
@@ -1917,42 +1917,42 @@ on(/^\/k\/new$/,()=>{ frame({title:'할인권 발급',back:'/k'});
     '<p class="warn" id="k-err" hidden></p><button class="btn btn-p btn-lg" type="submit">할인권 발급</button></form>');
   $('#kc2').textContent=code;
   $('#kf').onsubmit=async e=>{ e.preventDefault(); const er=$('#k-err'); er.hidden=true; const nmv=$('#kn2').value.trim(), ph=$('#kp2').value;
-    const bad=!nmv?'고객 성함을 입력해 주십시오.':(ph&&!/^0\d{9,10}$/.test(digits(ph))?'연락처를 확인해 주십시오.':''); if(bad){ er.hidden=false; er.textContent=bad; return; }
+    const bad=!nmv?'고객 성함을 입력하세요':(ph&&!/^0\d{9,10}$/.test(digits(ph))?'연락처를 확인하세요':''); if(bad){ er.hidden=false; er.textContent=bad; return; }
     const b=$('#kf button[type=submit]'); b.disabled=true;
-    for(let i=0;i<4;i++){ try{ await rpc('mf_coupon_register',{p_code:code,p_name:nmv,p_phone:ph?telFmt(ph):''}); toast('할인권을 발급했습니다'); go('#/k/v/'+code+'?new=1'); return; }
+    for(let i=0;i<4;i++){ try{ await rpc('mf_coupon_register',{p_code:code,p_name:nmv,p_phone:ph?telFmt(ph):''}); toast('할인권 발급 완료'); go('#/k/v/'+code+'?new=1'); return; }
       catch(x){ if(/이미 등록/.test(x.message)&&i<3){ code=newCoupon(); $('#kc2').textContent=code; continue; } er.hidden=false; er.textContent=x.message; b.disabled=false; return; } } }; });
 on(/^\/k\/v\/(MF-[0-9]{6}-[A-Z0-9]{4})$/,async(m,q)=>{ frame({title:'할인권',back:'/k'});
   const r=await rpc('mf_coupon_get',{p_code:m[1]});
-  if(!r.found){ V('<div class="stack"><section class="sec"><p>등록되지 않은 할인권입니다.</p><a class="btn btn-l" href="#/k?code='+esc(m[1])+'">할인권 조회</a></section></div>'); return; }
+  if(!r.found){ V('<div class="stack"><section class="sec"><p>등록되지 않은 할인권</p><a class="btn btn-l" href="#/k?code='+esc(m[1])+'">할인권 조회</a></section></div>'); return; }
   const txt=cpText(r);
-  V('<div class="stack">'+(q.get('new')?'<p class="okbox">할인권을 발급했습니다. 아래 「문자 · 카카오톡 전송」으로 고객님께 보내 드리십시오.</p>':'')+
+  V('<div class="stack">'+(q.get('new')?'<p class="okbox">할인권 발급 완료 · 아래 「문자 · 카카오톡 전송」으로 고객에게 보내세요</p>':'')+
     '<section class="sec"><div class="row" style="justify-content:space-between"><h2 class="sec-h">'+esc(r.code)+'</h2>'+chip(KSTAT,r.status)+'</div>'+
     '<dl class="kv"><div><dt>받으신 분</dt><dd>'+esc(r.client_name||'')+(r.client_phone?'<small><a href="tel:'+esc(digits(r.client_phone))+'">'+esc(telFmt(r.client_phone))+'</a></small>':'')+'</dd></div>'+
     '<div><dt>발급</dt><dd>'+esc([fmtKo(r.issued_on||''),r.registered_name].filter(Boolean).join(' · '))+'</dd></div>'+(r.cert_no?'<div><dt>가입증서</dt><dd>'+esc(r.cert_no)+'</dd></div>':'')+(r.case_no?'<div><dt>사용</dt><dd>장례 '+esc(r.case_no)+'</dd></div>':'')+'</dl></section>'+
     '<section class="sec"><h2 class="sec-h">할인권 이미지</h2><div class="pv"><canvas id="kcv" width="1080" height="900" role="img" aria-label="할인권"></canvas></div>'+
     '<div class="stack" style="gap:8px">'+(CAN_SHARE?'<button class="btn btn-p btn-lg" id="k-share">문자 · 카카오톡 전송 (할인권 + 안내 글)</button>':'')+
     '<div class="grid2"><button class="btn btn-l" id="k-img">이미지 저장</button><button class="btn btn-l" id="k-copy">안내 글 복사</button></div></div>'+
-    '<p class="note">안내 글에 카카오톡 채널 친구 추가 주소가 함께 들어 있습니다. 할인권은 채널 친구에게 드리는 것이라 장례 때 채널 친구를 확인합니다.</p></section></div>');
+    '<p class="note">안내 글에 카카오톡 채널 친구 추가 주소 포함 · 장례 때 채널 친구 여부 확인</p></section></div>');
   const cv=await drawCoupon(r), pv=$('#kcv'); if(!pv) return; pv.width=cv.width; pv.height=cv.height; pv.getContext('2d').drawImage(cv,0,0);
   const fname='나만의장례_할인권_'+r.code+'.png', getBlob=()=>new Promise(res=>cv.toBlob(res,'image/png'));
-  $('#k-img').onclick=()=>getBlob().then(b=>{ saveFile(fname,b); toast('할인권 이미지를 저장했습니다'); });
-  $('#k-copy').onclick=()=>copyText(txt,'안내 글을 복사했습니다');
-  if($('#k-share')) $('#k-share').onclick=()=>{ try{ navigator.clipboard.writeText(txt).catch(()=>{}); }catch(e){} getBlob().then(b=>navigator.share({files:[new File([b],fname,{type:'image/png'})],text:txt,title:'나만의장례 할인권'})).then(()=>toast('전송했습니다 · 카카오톡에서 글이 보이지 않으면 붙여 넣어 주십시오')).catch(e=>{ if(e&&e.name!=='AbortError') toast('공유할 수 없습니다. 이미지를 저장한 뒤 보내 주십시오'); }); };
+  $('#k-img').onclick=()=>getBlob().then(b=>{ saveFile(fname,b); toast('할인권 이미지 저장 완료'); });
+  $('#k-copy').onclick=()=>copyText(txt,'안내 글 복사 완료');
+  if($('#k-share')) $('#k-share').onclick=()=>{ try{ navigator.clipboard.writeText(txt).catch(()=>{}); }catch(e){} getBlob().then(b=>navigator.share({files:[new File([b],fname,{type:'image/png'})],text:txt,title:'나만의장례 할인권'})).then(()=>toast('전송 완료 · 카카오톡에 글이 없으면 붙여 넣으세요')).catch(e=>{ if(e&&e.name!=='AbortError') toast('공유 불가 · 이미지 저장 후 보내세요'); }); };
 });
 
 /* ══ 할인권 ══ */
 on(/^\/k$/,async(m,q)=>{
   frame({}); const st=q.get('s')||'';
   V('<div class="stack"><div class="row" style="justify-content:space-between"><h2 class="sec-h">할인권 조회</h2>'+(can('coupon')?'<a class="btn btn-p" href="#/k/new">'+ico('plus',20)+'할인권 발급</a>':'')+'</div><section class="sec"><div class="fld"><label class="lbl" for="kq">할인권 번호 조회</label><div class="row" style="flex-wrap:nowrap"><input class="in big" id="kq" autocomplete="off" autocapitalize="characters" placeholder="MF-261123-ABCD" value="'+esc(q.get('code')||'')+'"><button class="btn btn-p" id="kgo" style="min-height:56px">조회</button></div></div><div id="kr"></div>'+
-    '<p class="note">고객님이 홈페이지에서 받으신 「사전 상담 감사 할인권」(10만 원) 번호를 입력해 주십시오. 장례에 사용하면 「사용 완료」로 바뀌어 다시 사용할 수 없습니다.</p></section>'+
+    '<p class="note">홈페이지에서 받은 「사전 상담 감사 할인권」(10만 원) 번호를 입력하세요 · 장례에 쓰면 「사용 완료」로 바뀌고 재사용 불가</p></section>'+
     '<div><div class="h2">등록된 할인권</div><div class="tabs">'+[['','전체'],['registered','등록'],['used','사용 완료'],['void','무효']].map(([k,l])=>'<a href="#/k?s='+k+'"'+(st===k?' aria-current="page"':'')+'>'+l+'</a>').join('')+'</div><div id="kl"><div class="spin"></div></div></div></div>');
   const look=async()=>{ const v=$('#kq').value.trim().toUpperCase(); $('#kq').value=v; if(!v) return; const r=await rpc('mf_coupon_get',{p_code:v}); const box=$('#kr'); box.innerHTML=cpCard(r)+(r.found?'<a class="btn btn-l" href="#/k/v/'+esc(r.code)+'" style="margin-top:8px;width:100%">할인권 이미지 · 전송</a>':'');
     if(r.format_ok&&!r.found&&can('coupon')){ box.insertAdjacentHTML('beforeend','<div class="stack" style="gap:8px;margin-top:10px"><div class="grid2"><input class="in" id="kn" placeholder="고객 성함" autocomplete="off"><input class="in" id="kp" type="tel" placeholder="연락처" autocomplete="off"></div><button class="btn btn-l" id="kreg">할인권 등록</button></div>');
-      $('#kreg').onclick=async()=>{ try{ await rpc('mf_coupon_register',{p_code:v,p_name:$('#kn').value.trim(),p_phone:telFmt($('#kp').value)}); toast('등록했습니다'); look(); list(); }catch(e){ fail(e); } }; }
+      $('#kreg').onclick=async()=>{ try{ await rpc('mf_coupon_register',{p_code:v,p_name:$('#kn').value.trim(),p_phone:telFmt($('#kp').value)}); toast('등록 완료'); look(); list(); }catch(e){ fail(e); } }; }
     if(r.format_ok&&(ME.role==='admin'?(!r.found||r.status==='registered'):(can('void')&&r.found&&r.visible&&r.status==='registered'))){ box.insertAdjacentHTML('beforeend','<button class="btn btn-g" id="kvoid" style="margin-top:6px;color:var(--warn)">무효 처리</button>');
-      $('#kvoid').onclick=()=>sheet('<h2>할인권 무효 처리</h2><p class="muted">'+esc(v)+' 할인권을 다시 사용할 수 없도록 처리합니다.</p><input class="in" id="vr" placeholder="사유 (예: 중복 발급)"><div class="grid2"><button class="btn btn-l" data-x>취소</button><button class="btn btn-w" data-ok>무효 처리</button></div>',(el,close)=>{
-        $('[data-x]',el).onclick=close; $('[data-ok]',el).onclick=async()=>{ try{ await rpc('mf_coupon_void',{p_code:v,p_reason:$('#vr',el).value.trim()}); close(); toast('무효 처리했습니다'); look(); list(); }catch(e){ fail(e); } }; }); } };
-  const list=async()=>{ const r=await rpc('mf_coupon_list',{p_status:st,p_limit:200}); $('#kl').innerHTML=r.length?'<div class="list">'+r.map(c=>'<a class="li" href="#/k/v/'+esc(c.code)+'"><b>'+esc(c.code)+'</b><span class="s">'+esc([c.client_name,c.cert_no&&'증서 '+c.cert_no,c.case_no&&'장례 '+c.case_no,c.registered_name].filter(Boolean).join(' · '))+'</span><span class="r">'+chip(KSTAT,c.status)+'<span>'+esc(when(c.registered_at))+'</span></span></a>').join('')+'</div>':'<div class="list"><p class="empty">등록된 할인권이 없습니다.</p></div>'; };
+      $('#kvoid').onclick=()=>sheet('<h2>할인권 무효 처리</h2><p class="muted">'+esc(v)+' 무효 처리 후 재사용 불가</p><input class="in" id="vr" placeholder="사유 (예: 중복 발급)"><div class="grid2"><button class="btn btn-l" data-x>취소</button><button class="btn btn-w" data-ok>무효 처리</button></div>',(el,close)=>{
+        $('[data-x]',el).onclick=close; $('[data-ok]',el).onclick=async()=>{ try{ await rpc('mf_coupon_void',{p_code:v,p_reason:$('#vr',el).value.trim()}); close(); toast('무효 처리 완료'); look(); list(); }catch(e){ fail(e); } }; }); } };
+  const list=async()=>{ const r=await rpc('mf_coupon_list',{p_status:st,p_limit:200}); $('#kl').innerHTML=r.length?'<div class="list">'+r.map(c=>'<a class="li" href="#/k/v/'+esc(c.code)+'"><b>'+esc(c.code)+'</b><span class="s">'+esc([c.client_name,c.cert_no&&'증서 '+c.cert_no,c.case_no&&'장례 '+c.case_no,c.registered_name].filter(Boolean).join(' · '))+'</span><span class="r">'+chip(KSTAT,c.status)+'<span>'+esc(when(c.registered_at))+'</span></span></a>').join('')+'</div>':'<div class="list"><p class="empty">등록된 할인권 없음</p></div>'; };
   $('#kgo').onclick=()=>look().catch(fail); $('#kq').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); look().catch(fail); } };
   if(q.get('code')) look().catch(fail); await list();
 });
@@ -1971,39 +1971,39 @@ on(/^\/a\/(wait|staff|org|perm|set)$/,async m=>{
   const box=$('#ab');
   if(tab==='wait'){ const P=st.filter(s=>s.status==='pending');
     box.innerHTML=P.length?'<div class="list">'+P.map(s=>'<div class="li"><b>'+esc(s.name)+'</b><span class="s">'+esc([s.phone,s.wish&&'소속: '+s.wish,'가입 '+when(s.created_at)].filter(Boolean).join(' · '))+'</span><span class="r"><button class="btn btn-p" data-ap="'+esc(s.id)+'" style="min-height:44px">승인</button></span></div>').join('')+'</div>'
-      :'<div class="list"><p class="empty">승인을 기다리는 직원이 없습니다.</p></div>';
+      :'<div class="list"><p class="empty">승인 대기 직원 없음</p></div>';
     $$('[data-ap]').forEach(b=>b.onclick=()=>staffSheet(st.find(s=>s.id===b.dataset.ap),true)); }
   if(tab==='staff'){ const A=st.filter(s=>s.status!=='pending'); const groups={};
     A.forEach(s=>{ const g=s.role==='admin'?'본사':(s.hq_name||'본부 없음'); (groups[g]=groups[g]||[]).push(s); });
-    box.innerHTML=Object.keys(groups).map(g=>'<div class="h2">'+esc(g)+'</div><div class="list">'+groups[g].map(s=>'<button type="button" class="li" style="border-left:0;border-right:0;border-bottom:0;background:none;text-align:left;width:100%;cursor:pointer" data-sid="'+esc(s.id)+'"><b>'+esc(s.name)+'</b><span class="s">'+esc([ROLE[s.role],s.phone].join(' · '))+'</span><span class="r">'+(s.status==='stopped'?'<span class="chip warn">정지</span>':'')+'</span></button>').join('')+'</div>').join('')||'<div class="list"><p class="empty">등록된 직원이 없습니다.</p></div>';
+    box.innerHTML=Object.keys(groups).map(g=>'<div class="h2">'+esc(g)+'</div><div class="list">'+groups[g].map(s=>'<button type="button" class="li" style="border-left:0;border-right:0;border-bottom:0;background:none;text-align:left;width:100%;cursor:pointer" data-sid="'+esc(s.id)+'"><b>'+esc(s.name)+'</b><span class="s">'+esc([ROLE[s.role],s.phone].join(' · '))+'</span><span class="r">'+(s.status==='stopped'?'<span class="chip warn">정지</span>':'')+'</span></button>').join('')+'</div>').join('')||'<div class="list"><p class="empty">등록된 직원 없음</p></div>';
     $$('[data-sid]').forEach(b=>b.onclick=()=>{ const s=st.find(x=>x.id===b.dataset.sid); const lower=s.id!==ME.id&&RANK[s.role]>RANK[ME.role]; if(admin||(lower&&can('approve'))) staffSheet(s,false); else if(lower&&can('staff')) resetSheet(s); else toast(s.name+' · '+ROLE[s.role]); }); }
-  if(tab==='org'){ box.innerHTML='<div class="stack">'+(org.length?org.map(h=>'<section class="sec"><div class="row" style="justify-content:space-between"><h3 style="font-size:17px">'+esc(h.name)+(h.active?'':' <span class="chip warn">숨김</span>')+'</h3><button class="btn btn-g" data-eh="'+h.id+'">수정</button></div><p class="note">직원 '+h.staff+'명</p></section>').join(''):'<p class="empty">본부를 먼저 등록해 주십시오.</p>')+
-      '<p class="note">팀은 두지 않습니다. 직원은 본부에만 속하고 직급은 본부장 · 선임팀장 · 팀장입니다.</p>'+
+  if(tab==='org'){ box.innerHTML='<div class="stack">'+(org.length?org.map(h=>'<section class="sec"><div class="row" style="justify-content:space-between"><h3 style="font-size:17px">'+esc(h.name)+(h.active?'':' <span class="chip warn">숨김</span>')+'</h3><button class="btn btn-g" data-eh="'+h.id+'">수정</button></div><p class="note">직원 '+h.staff+'명</p></section>').join(''):'<p class="empty">본부를 먼저 등록하세요</p>')+
+      '<p class="note">팀 없음 · 직원은 본부에만 소속 · 직급: 본부장 · 선임팀장 · 팀장</p>'+
       '<button class="btn btn-p" id="ah">+ 본부 등록</button></div>';
     const nameSheet=(title,val,active,save)=>sheet('<h2>'+esc(title)+'</h2><input class="in" id="nm" value="'+esc(val||'')+'" placeholder="이름">'+(active!=null?'<label class="chk"><input type="checkbox" id="na"'+(active?'':' checked')+'><span>숨김 (새로 선택할 때 표시하지 않음)</span></label>':'')+'<div class="grid2"><button class="btn btn-l" data-x>취소</button><button class="btn btn-p" data-ok>저장</button></div>',(el,close)=>{
-      $('[data-x]',el).onclick=close; $('[data-ok]',el).onclick=async()=>{ try{ await save($('#nm',el).value.trim(),!($('#na',el)&&$('#na',el).checked)); close(); toast('저장되었습니다'); route(); }catch(e){ fail(e); } }; });
+      $('[data-x]',el).onclick=close; $('[data-ok]',el).onclick=async()=>{ try{ await save($('#nm',el).value.trim(),!($('#na',el)&&$('#na',el).checked)); close(); toast('저장 완료'); route(); }catch(e){ fail(e); } }; });
     $('#ah').onclick=()=>nameSheet('본부 등록','',null,(n)=>rpc('mf_save_hq',{p_id:null,p_name:n,p_active:true}));
     $$('[data-eh]').forEach(b=>b.onclick=()=>{ const h=org.find(x=>x.id==b.dataset.eh); nameSheet('본부 수정',h.name,h.active,(n,a)=>rpc('mf_save_hq',{p_id:h.id,p_name:n,p_active:a})); });
   }
   if(tab==='perm'){ let S={}; try{ S=await rpc('mf_settings'); }catch(e){} const PM=JSON.parse(JSON.stringify(S.perm||PERM_DEF)); const RS=['head','leader','member'];
-    const draw=()=>{ box.innerHTML='<section class="sec"><h2 class="sec-h">직급별 권한</h2><p class="note">직급마다 할 수 있는 일을 정합니다. 본사는 늘 모든 일을 할 수 있습니다. 저장하면 서버에 바로 적용되고, 직원 앱 화면에는 다시 열 때 반영됩니다.</p>'+
+    const draw=()=>{ box.innerHTML='<section class="sec"><h2 class="sec-h">직급별 권한</h2><p class="note">직급별로 할 수 있는 일 설정 · 본사는 항상 전체 권한 · 저장 즉시 서버 적용, 직원 앱은 다시 열 때 반영</p>'+
       '<div class="ptbl" role="table" aria-label="직급별 권한"><div class="ph pl" role="columnheader">권한</div>'+RS.map(r=>'<div class="ph" role="columnheader">'+ROLE[r]+'</div>').join('')+
       PERM_KEYS.map(([k,l,dsc])=>'<div class="pl" role="rowheader"><b>'+esc(l)+'</b><span>'+esc(dsc)+'</span></div>'+RS.map(r=>'<div role="cell"><label><input type="checkbox" data-pr="'+r+'" data-pk="'+k+'"'+(PM[r]&&PM[r][k]?' checked':'')+' aria-label="'+esc(ROLE[r]+' · '+l)+'"></label></div>').join('')).join('')+'</div>'+
       '<div class="grid2" style="margin-top:12px"><button class="btn btn-l" id="pdef">기본값으로</button><button class="btn btn-p" id="psave">저장</button></div></section>';
       $$('[data-pr]').forEach(i=>i.onchange=()=>{ const r=i.dataset.pr, k=i.dataset.pk; PM[r][k]=i.checked;
         if(k==='edit_hq'&&i.checked) PM[r].view_hq=true; if(k==='view_hq'&&!i.checked) PM[r].edit_hq=false; draw(); });
-      $('#pdef').onclick=()=>{ RS.forEach(r=>PM[r]=Object.assign({},PERM_DEF[r])); draw(); toast('기본값을 불러왔습니다 · 저장을 눌러 주십시오'); };
-      $('#psave').onclick=async()=>{ try{ await rpc('mf_setting_set',{p_key:'perm',p_value:JSON.stringify(PM)}); toast('권한을 저장했습니다'); }catch(x){ fail(x); } }; };
+      $('#pdef').onclick=()=>{ RS.forEach(r=>PM[r]=Object.assign({},PERM_DEF[r])); draw(); toast('기본값 불러오기 완료 · 저장을 누르세요'); };
+      $('#psave').onclick=async()=>{ try{ await rpc('mf_setting_set',{p_key:'perm',p_value:JSON.stringify(PM)}); toast('권한 저장 완료'); }catch(x){ fail(x); } }; };
     draw(); }
-  if(tab==='set'){ box.innerHTML='<section class="sec"><h2 class="sec-h">직인</h2><p class="note">가입증서에 찍히는 회사 직인입니다. 한 번 등록하면 모든 직원의 증서에 함께 표시됩니다. 흰 바탕에 도장만 있는 사진을 권장합니다.</p>'+
-      '<div class="row">'+(SETTINGS.stamp?'<img src="'+esc(SETTINGS.stamp)+'" alt="현재 직인" width="72" height="72" style="object-fit:contain;border:1px solid var(--line);border-radius:4px;background:#fff">':'<span class="note">등록된 직인이 없습니다 · 증서에는 「(인)」으로 표시됩니다</span>')+'</div>'+
+  if(tab==='set'){ box.innerHTML='<section class="sec"><h2 class="sec-h">직인</h2><p class="note">가입증서에 찍히는 회사 직인 · 한 번 등록하면 모든 직원 증서에 표시 · 흰 바탕에 도장만 있는 사진 권장</p>'+
+      '<div class="row">'+(SETTINGS.stamp?'<img src="'+esc(SETTINGS.stamp)+'" alt="현재 직인" width="72" height="72" style="object-fit:contain;border:1px solid var(--line);border-radius:4px;background:#fff">':'<span class="note">등록된 직인 없음 · 증서에는 「(인)」 표시</span>')+'</div>'+
       '<div class="row"><label class="btn btn-l" style="position:relative;overflow:hidden">직인 등록<input type="file" id="stf" accept="image/*" style="position:absolute;inset:0;opacity:0"></label>'+(SETTINGS.stamp?'<button class="btn btn-g" id="std">직인 삭제</button>':'')+'</div></section>'+
-      '<section class="sec"><h2 class="sec-h">입금 계좌</h2><p class="note">고객 정산서에 표시되는 계좌입니다. 예: 국민은행 123-45-678901 · 예금주 나만의장례</p><div class="row" style="flex-wrap:nowrap"><input class="in" id="bk" autocomplete="off" aria-label="입금 계좌"><button class="btn btn-p" id="bks">저장</button></div></section>';
+      '<section class="sec"><h2 class="sec-h">입금 계좌</h2><p class="note">고객 정산서에 표시되는 계좌 · 예: 국민은행 123-45-678901 · 예금주 나만의장례</p><div class="row" style="flex-wrap:nowrap"><input class="in" id="bk" autocomplete="off" aria-label="입금 계좌"><button class="btn btn-p" id="bks">저장</button></div></section>';
     $('#bk').value=SETTINGS.bank||'';
-    $('#bks').onclick=async()=>{ const v=$('#bk').value.trim(); try{ await rpc('mf_setting_set',{p_key:'bank',p_value:v}); SETTINGS.bank=v; toast(v?'입금 계좌를 저장했습니다':'입금 계좌를 삭제했습니다'); }catch(x){ fail(x); } };
+    $('#bks').onclick=async()=>{ const v=$('#bk').value.trim(); try{ await rpc('mf_setting_set',{p_key:'bank',p_value:v}); SETTINGS.bank=v; toast(v?'입금 계좌 저장 완료':'입금 계좌 삭제 완료'); }catch(x){ fail(x); } };
     $('#stf').onchange=e=>{ const fl=e.target.files&&e.target.files[0]; if(!fl) return; const rd=new FileReader(); rd.onload=()=>{ const im=new Image(); im.onload=async()=>{ const mx=360, r=Math.min(1,mx/Math.max(im.naturalWidth,im.naturalHeight)); const c=document.createElement('canvas'); c.width=Math.round(im.naturalWidth*r); c.height=Math.round(im.naturalHeight*r); const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(im,0,0,c.width,c.height);
-        const v=c.toDataURL('image/png'); try{ await rpc('mf_setting_set',{p_key:'stamp',p_value:v}); SETTINGS.stamp=v; loadStamp(); toast('직인을 등록했습니다'); route(); }catch(x){ fail(x); } }; im.src=rd.result; }; rd.readAsDataURL(fl); };
-    if($('#std')) $('#std').onclick=async()=>{ if(!(await ask('직인을 삭제하시겠습니까?','가입증서에는 「(인)」으로 표시됩니다.','삭제',true))) return; try{ await rpc('mf_setting_set',{p_key:'stamp',p_value:''}); SETTINGS.stamp=''; loadStamp(); route(); }catch(x){ fail(x); } }; }
+        const v=c.toDataURL('image/png'); try{ await rpc('mf_setting_set',{p_key:'stamp',p_value:v}); SETTINGS.stamp=v; loadStamp(); toast('직인 등록 완료'); route(); }catch(x){ fail(x); } }; im.src=rd.result; }; rd.readAsDataURL(fl); };
+    if($('#std')) $('#std').onclick=async()=>{ if(!(await ask('직인 삭제','삭제 후 가입증서에는 「(인)」 표시','삭제',true))) return; try{ await rpc('mf_setting_set',{p_key:'stamp',p_value:''}); SETTINGS.stamp=''; loadStamp(); route(); }catch(x){ fail(x); } }; }
 });
 function staffSheet(s,approve){
   const org=ORG||[], AD=ME.role==='admin', RL=AD?['head','leader','member','admin']:['head','leader','member'].filter(r=>RANK[r]>RANK[ME.role]);
@@ -2012,7 +2012,7 @@ function staffSheet(s,approve){
   sheet('<h2>'+esc(s.name)+(approve?' · 가입 승인':'')+'</h2><p class="note">'+esc([s.phone,s.wish&&'기재한 소속: '+s.wish].filter(Boolean).join(' · '))+'</p>'+
     '<div class="fld"><span class="lbl">직급</span><div class="seg" role="group" aria-label="직급">'+RL.map(r=>'<button type="button" data-r="'+r+'">'+ROLE[r]+'</button>').join('')+'</div></div>'+
     '<div class="fld" data-hqw><label class="lbl" for="s-hq">본부</label><select class="in" id="s-hq"></select></div>'+
-    (AD?(org.length?'':'<p class="warn">본부를 먼저 등록해 주십시오 (운영 관리 → 조직 관리).</p>'):'<p class="note">소속 본부: '+esc(ME.hq_name||'')+'</p>')+
+    (AD?(org.length?'':'<p class="warn">본부를 먼저 등록하세요 (운영 관리 → 조직 관리)</p>'):'<p class="note">소속 본부: '+esc(ME.hq_name||'')+'</p>')+
     (approve?'':'<div class="fld"><span class="lbl">상태</span><div class="seg" role="group" aria-label="상태"><button type="button" data-ss="active">사용 중</button><button type="button" data-ss="stopped">정지</button></div></div>')+
     '<p class="warn" id="s-err" hidden></p><div class="grid2"><button class="btn btn-l" data-x>취소</button><button class="btn btn-p" data-ok>'+(approve?'승인':'저장')+'</button></div>'+
     (approve?'<button class="btn btn-g" data-rej style="color:var(--warn)">가입 거절 (사용 중지)</button>':((AD||can('staff'))?'<button class="btn btn-g" data-pw>비밀번호 초기화</button>':'')),(el,close)=>{
@@ -2023,30 +2023,30 @@ function staffSheet(s,approve){
     sh.onchange=()=>{ hq=sh.value; };
     paint(); $('[data-x]',el).onclick=close;
     $('[data-ok]',el).onclick=async()=>{ const er=$('#s-err',el); try{ await rpc('mf_staff_set',{p_id:s.id,p_role:role,p_status:status,p_hq:role==='admin'?null:(hq?+hq:null),p_team:null});
-      close(); toast(approve?s.name+' 님을 승인했습니다':'저장되었습니다'); STAFF=null; route(); }catch(x){ er.hidden=false; er.textContent=x.message; } };
+      close(); toast(approve?s.name+' 님 승인 완료':'저장 완료'); STAFF=null; route(); }catch(x){ er.hidden=false; er.textContent=x.message; } };
     if($('[data-rej]',el)) $('[data-rej]',el).onclick=async()=>{ try{ await rpc('mf_staff_set',{p_id:s.id,p_role:'member',p_status:'stopped',p_hq:AD?null:ME.hq_id,p_team:null}); }catch(x){ /* 본부 없이 정지 */ }
       close(); route(); };
     if($('[data-pw]',el)) $('[data-pw]',el).onclick=()=>{ close(); resetSheet(s); }; });
 }
-function resetSheet(s){ ask(s.name+' 님의 비밀번호를 초기화하시겠습니까?','임시 비밀번호가 발급됩니다. 본인에게 전달하시면 로그인할 때 새 비밀번호를 설정하게 됩니다.','초기화').then(async ok=>{ if(!ok) return;
-  try{ const pw=await rpc('mf_staff_reset_pw',{p_id:s.id}); sheet('<h2>임시 비밀번호</h2><p class="big-total" style="text-align:center;letter-spacing:.08em">'+esc(pw)+'</p><p class="muted">'+esc(s.name)+' 님께 전달해 주십시오. 로그인하면 새 비밀번호를 설정하게 됩니다.</p><button class="btn btn-l" data-c>복사</button><button class="btn btn-p" data-x>닫기</button>',(el,close)=>{ $('[data-c]',el).onclick=()=>copyText(pw,'복사했습니다'); $('[data-x]',el).onclick=close; }); }catch(x){ fail(x); } }); }
+function resetSheet(s){ ask(s.name+' 님 비밀번호 초기화','임시 비밀번호 발급 → 본인에게 전달 → 로그인 시 새 비밀번호 설정','초기화').then(async ok=>{ if(!ok) return;
+  try{ const pw=await rpc('mf_staff_reset_pw',{p_id:s.id}); sheet('<h2>임시 비밀번호</h2><p class="big-total" style="text-align:center;letter-spacing:.08em">'+esc(pw)+'</p><p class="muted">'+esc(s.name)+' 님께 전달하세요 · 로그인 시 새 비밀번호 설정</p><button class="btn btn-l" data-c>복사</button><button class="btn btn-p" data-x>닫기</button>',(el,close)=>{ $('[data-c]',el).onclick=()=>copyText(pw,'복사 완료'); $('[data-x]',el).onclick=close; }); }catch(x){ fail(x); } }); }
 
 /* ══ 내 정보 ══ */
 let installEvt=null; window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); installEvt=e; });
 on(/^\/me$/,()=>{
   frame({title:'계정 정보',back:'/'});
   const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
-  V('<div class="stack"><section class="sec"><dl class="kv"><div><dt>이름</dt><dd>'+esc(ME.name)+'</dd></div><div><dt>아이디</dt><dd>'+esc(ME.phone)+' <small>휴대폰 번호로 로그인합니다</small></dd></div><div><dt>역할</dt><dd>'+esc(ROLE[ME.role])+'</dd></div><div><dt>소속</dt><dd>'+esc([ME.hq_name,ME.team_name].filter(Boolean).join(' · ')||'본사')+'</dd></div></dl>'+
+  V('<div class="stack"><section class="sec"><dl class="kv"><div><dt>이름</dt><dd>'+esc(ME.name)+'</dd></div><div><dt>아이디</dt><dd>'+esc(ME.phone)+' <small>휴대폰 번호로 로그인</small></dd></div><div><dt>역할</dt><dd>'+esc(ROLE[ME.role])+'</dd></div><div><dt>소속</dt><dd>'+esc([ME.hq_name,ME.team_name].filter(Boolean).join(' · ')||'본사')+'</dd></div></dl>'+
     '<div class="grid2"><button class="btn btn-l" id="m-nm">이름 변경</button><button class="btn btn-l" id="m-pw">비밀번호 변경</button></div></section>'+
-    (standalone?'':'<section class="sec"><h2 class="sec-h">휴대폰 홈 화면에 앱 추가</h2>'+(installEvt?'<button class="btn btn-p" id="m-in">홈 화면에 추가</button>':'<p class="muted">'+(IS_IOS?'사파리 아래 가운데 「공유」 버튼 → 「홈 화면에 추가」를 눌러 주십시오.':'크롬 오른쪽 위 「⋮」 → 「홈 화면에 추가」(또는 「앱 설치」)를 눌러 주십시오.')+'</p>')+'</section>')+
+    (standalone?'':'<section class="sec"><h2 class="sec-h">휴대폰 홈 화면에 앱 추가</h2>'+(installEvt?'<button class="btn btn-p" id="m-in">홈 화면에 추가</button>':'<p class="muted">'+(IS_IOS?'사파리 아래 가운데 「공유」 → 「홈 화면에 추가」를 누르세요':'크롬 오른쪽 위 「⋮」 → 「홈 화면에 추가」(또는 「앱 설치」)를 누르세요')+'</p>')+'</section>')+
     '<button class="btn btn-w" id="m-out">로그아웃</button><p class="note" style="text-align:center">나만의장례 업무 앱 · '+esc(CFG.ver)+'</p></div>');
   $('#m-nm').onclick=()=>sheet('<h2>이름 변경</h2><input class="in" id="nn" value="'+esc(ME.name)+'"><div class="grid2"><button class="btn btn-l" data-x>취소</button><button class="btn btn-p" data-ok>저장</button></div>',(el,close)=>{ $('[data-x]',el).onclick=close;
-    $('[data-ok]',el).onclick=async()=>{ try{ await rpc('mf_set_my_name',{p_name:$('#nn',el).value}); ME.name=$('#nn',el).value.trim(); close(); toast('수정되었습니다'); route(); }catch(x){ fail(x); } }; });
+    $('[data-ok]',el).onclick=async()=>{ try{ await rpc('mf_set_my_name',{p_name:$('#nn',el).value}); ME.name=$('#nn',el).value.trim(); close(); toast('수정 완료'); route(); }catch(x){ fail(x); } }; });
   $('#m-pw').onclick=()=>sheet('<h2>비밀번호 변경</h2><input class="in" id="p1" type="password" autocomplete="new-password" placeholder="새 비밀번호 (8자 이상)"><input class="in" id="p2" type="password" autocomplete="new-password" placeholder="한 번 더"><p class="warn" id="pe" hidden></p><div class="grid2"><button class="btn btn-l" data-x>취소</button><button class="btn btn-p" data-ok>변경</button></div>',(el,close)=>{ $('[data-x]',el).onclick=close;
-    $('[data-ok]',el).onclick=async()=>{ const a=$('#p1',el).value, b=$('#p2',el).value, er=$('#pe',el); if(a.length<8){ er.hidden=false; er.textContent='8자 이상으로 설정해 주십시오.'; return; } if(a!==b){ er.hidden=false; er.textContent='두 번 입력하신 비밀번호가 일치하지 않습니다.'; return; }
-      try{ await rpc('mf_change_pw',{p_new:a}); close(); toast('비밀번호를 변경했습니다'); }catch(x){ er.hidden=false; er.textContent=x.message; } }; });
+    $('[data-ok]',el).onclick=async()=>{ const a=$('#p1',el).value, b=$('#p2',el).value, er=$('#pe',el); if(a.length<8){ er.hidden=false; er.textContent='8자 이상으로 설정하세요'; return; } if(a!==b){ er.hidden=false; er.textContent='비밀번호 불일치'; return; }
+      try{ await rpc('mf_change_pw',{p_new:a}); close(); toast('비밀번호 변경 완료'); }catch(x){ er.hidden=false; er.textContent=x.message; } }; });
   if($('#m-in')) $('#m-in').onclick=()=>{ installEvt.prompt(); installEvt=null; };
-  $('#m-out').onclick=async()=>{ if(await ask('로그아웃하시겠습니까?','','로그아웃',true)) logout(); };
+  $('#m-out').onclick=async()=>{ if(await ask('로그아웃 확인','','로그아웃',true)) logout(); };
 });
 
 /* ══ 앱 업데이트 · 시작 ══ */
