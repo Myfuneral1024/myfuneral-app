@@ -1588,7 +1588,7 @@ on(/^\/f\/(\d+)\/s$/,async m=>{
     '<p class="note" id="s-pg"></p><p class="warn" id="s-warn" hidden></p>'+
     '<div class="stack" style="gap:8px">'+(CAN_SHARE?'<button class="btn btn-p btn-lg" id="s-share">문자 · 카카오톡 전송 (정산서 + 글)</button>':'')+
     '<div class="grid2"><button class="btn btn-l" id="s-img">이미지 저장</button><button class="btn btn-l" id="s-print">인쇄 · PDF</button></div><button class="btn btn-l" id="s-copy">안내 글 복사</button></div>'+
-    '<p class="note">결제 방법 · 결제일 변경: 「장례 정보 수정 → 07 정산」'+(SETTINGS.bank?'':' 입금 계좌: 본사가 「운영 관리 → 회사 설정」에서 등록 시 표시')+'</p></section>'+
+    '<p class="note">결제 방법 · 결제일 변경: 「장례 정보 수정 → 07 정산」'+(SETTINGS.bank?'':' · 입금 계좌: 본사가 「운영 관리 → 회사 설정」에서 등록 시 표시')+'</p></section>'+
     '<div class="spv" id="spv"><div class="doc" id="sheets"></div></div></div>');
   if(document.fonts&&document.fonts.ready) await document.fonts.ready;
   const r=SD.build($('#sheets'),M); $('#s-pg').textContent='A4 '+r.pages+'장 · 정산 번호 '+M.no;
