@@ -278,7 +278,7 @@ body.hasbar #toast{bottom:calc(var(--nav) + 92px + env(safe-area-inset-bottom,0p
 @media (prefers-reduced-motion: reduce){.sheet,.view,#toast{animation:none}.btn,.seg button,.ib,.quick a,.stp .ctl button{transition:none}.btn:active,.seg button:active,.ib:active,.quick a:active,.stp .ctl button:active{transform:none}}
 /* ───── 정산서 (A4) · 「장례상담서_원본.html」과 같은 디자인 ───── */
 @page{size:A4;margin:0}
-.doc{--d-ink:#111111;--d-ink2:#2b2b2a;--d-dark:#232322;--d-label:#e6e6e2;--d-sub:#f1f1ee;--d-line:#7d7d78;--d-hair:#a9a9a4;
+.doc{--d-ink:#111111;--d-ink2:#2b2b2a;--d-dark:#232322;--d-head:#ecece8;--d-label:#e6e6e2;--d-sub:#f1f1ee;--d-line:#7d7d78;--d-hair:#a9a9a4;
   font-family:"Noto Sans CJK KR","Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-weight:500;color:var(--d-ink);font-size:10pt;line-height:1.35;word-break:keep-all;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-variant-numeric:tabular-nums}
 .doc *{box-sizing:border-box;margin:0;padding:0}
 .doc .page{width:210mm;height:297mm;padding:10mm 14mm 8mm;display:flex;flex-direction:column;overflow:hidden;background:#fff;position:relative}
@@ -296,7 +296,7 @@ body.hasbar #toast{bottom:calc(var(--nav) + 92px + env(safe-area-inset-bottom,0p
 .doc .brand.sm{gap:2.2mm}.doc .brand.sm .mark{width:7.4mm;height:7.5mm}.doc .brand.sm .word{width:27mm;height:5.1mm}
 .doc .top.sm .tt b{font-family:"Noto Serif CJK KR","Noto Serif KR","Batang",serif;font-weight:700;font-size:12pt;letter-spacing:.1em;white-space:nowrap}
 .doc .sh{display:flex;align-items:center;gap:2.6mm;font-size:12.2pt;font-weight:700;margin:3.4mm 0 1.6mm;letter-spacing:-.005em;white-space:nowrap}
-.doc .sh .no{display:inline-flex;align-items:center;justify-content:center;width:7.4mm;height:5.6mm;background:var(--d-dark);color:#fff;font-size:8.6pt;font-weight:700;letter-spacing:.04em;border-radius:.6mm}
+.doc .sh .no{display:inline-flex;align-items:center;justify-content:center;width:7.4mm;height:5.6mm;background:#fff;color:var(--d-ink);border:1.1pt solid var(--d-dark);font-size:8.6pt;font-weight:700;letter-spacing:.04em;border-radius:.6mm}
 .doc .sh small{margin-left:auto;font-size:8.8pt;font-weight:500;color:var(--d-ink2)}
 .doc .lead{font-size:9.2pt;color:var(--d-ink2);margin:0 0 2.2mm;line-height:1.5}
 .doc .lead b{color:var(--d-ink);font-weight:700}
@@ -304,7 +304,7 @@ body.hasbar #toast{bottom:calc(var(--nav) + 92px + env(safe-area-inset-bottom,0p
 .doc table{width:100%;border-collapse:collapse;table-layout:fixed;border:1.1pt solid var(--d-dark)}
 .doc th,.doc td{border:.6pt solid var(--d-line);height:7.1mm;padding:0 2.4mm;white-space:nowrap;overflow:hidden;vertical-align:middle;text-align:left}
 .doc th{background:var(--d-label);font-weight:700;color:var(--d-ink)}
-.doc thead th{background:var(--d-dark);color:#fff;height:7mm;border-color:var(--d-dark);text-align:center;letter-spacing:.04em}
+.doc thead th{background:var(--d-head);color:var(--d-ink);height:7mm;border-color:var(--d-line);text-align:center;letter-spacing:.04em}
 .doc .est tbody th{text-align:center}
 .doc .est .amt{text-align:right}
 .doc .est td small{font-size:8.4pt;color:var(--d-ink2);margin-left:2mm;font-weight:500}
@@ -313,14 +313,14 @@ body.hasbar #toast{bottom:calc(var(--nav) + 92px + env(safe-area-inset-bottom,0p
 .doc .est tr.cuth th{background:var(--d-sub);text-align:left;height:6mm;font-size:8.8pt;padding-left:3mm;color:var(--d-ink2)}
 .doc .est tr.free td{color:var(--d-ink2)}
 .doc .est tr.sub th,.doc .est tr.sub td{background:var(--d-sub)}
-.doc .est tfoot th{background:var(--d-dark);color:#fff;text-align:center;font-size:11pt;height:9.6mm;border-color:var(--d-dark)}
+.doc .est tfoot th{background:var(--d-head);color:var(--d-ink);text-align:center;font-size:11pt;height:9.6mm;border-color:var(--d-line)}
 .doc .est tfoot td{height:9.6mm;border-top:1.1pt solid var(--d-dark);font-size:9.4pt}
 .doc .est tfoot td b{font-weight:700}
 .doc .est .total{font-size:12.4pt;font-weight:700;color:var(--d-ink);border:1.6pt solid var(--d-dark)}
 .doc .o{display:inline-flex;align-items:center;vertical-align:middle;margin-right:3.6mm;white-space:nowrap}
 .doc .o:last-child{margin-right:0}
 .doc .cb{display:inline-flex;align-items:center;justify-content:center;width:3.4mm;height:3.4mm;border:.9pt solid var(--d-ink);margin-right:1.3mm;flex:none;background:#fff;font-style:normal;font-size:7.4pt;line-height:1;font-weight:700;color:#fff}
-.doc .cb.on{background:var(--d-dark);border-color:var(--d-dark)}
+.doc .cb.on{background:#fff;color:var(--d-ink);border-color:var(--d-ink)}
 .doc .big{font-size:11.4pt;font-weight:700}
 .doc .muted{color:#6b6b67}
 .doc .msg{border:1.1pt solid var(--d-dark);padding:2mm 3.4mm;margin-top:2.2mm}
@@ -331,7 +331,7 @@ body.hasbar #toast{bottom:calc(var(--nav) + 92px + env(safe-area-inset-bottom,0p
 .doc .conf .date{font-weight:700;font-size:10.4pt}
 .doc .sign{display:grid;grid-template-columns:1fr 1fr;gap:4mm}
 .doc .sg th,.doc .sg td{height:8.2mm}
-.doc .sg .sgh{background:var(--d-dark);color:#fff;text-align:center;height:7mm;letter-spacing:.12em;border-color:var(--d-dark)}
+.doc .sg .sgh{background:var(--d-head);color:var(--d-ink);text-align:center;height:7mm;letter-spacing:.12em;border-color:var(--d-line)}
 .doc .sg td.sig{height:11mm}
 .doc .sg td.sig .nm{font-weight:700;font-size:10.6pt}
 .doc .sg td.sig .sl{float:right;margin-top:4.2mm;font-size:8.2pt;color:var(--d-ink2);font-weight:500}
@@ -1466,13 +1466,13 @@ const SD=(()=>{
       (M.disc.length?M.disc.map(d=>'<tr><th>할인</th><td>'+nb(d.t)+(d.s?'<small>'+nb(d.s)+'</small>':'')+'</td><td class="amt">'+won(-d.v)+'</td></tr>').join(''):'<tr><th>할인</th><td>없음</td><td class="amt">0원</td></tr>');
     return sec('04','정산 금액')+'<table class="est tot"><colgroup><col style="width:30mm"><col style="width:102mm"><col style="width:50mm"></colgroup><tbody>'+r+'</tbody>'+
       '<tfoot><tr><th>정산 금액</th><td>기본 상품'+(M.C?(M.C>0?' + ':' − ')+'추가 · 변경':'')+(M.D?' − 할인':'')+'</td><td class="amt total">'+won(M.T)+'</td></tr></tfoot></table>'+
-      '<div class="prom"><b>첫 견적이 끝 견적 · 부당한 추가 요금은 200% 돌려 드립니다.</b><span>장례식장 시설 사용료 · 음식, 화장장 사용료, 장지 비용은 각 시설에 별도로 내시므로 이 정산서에 들어 있지 않습니다.</span></div>'; }
+      '<div class="prom"><b>첫 견적이 끝 견적 · 부당한 추가 요금은 200% 돌려 드립니다.</b><span>장례식장 시설 사용료 · 음식, 화장장 사용료, 장지 비용은 각 시설에 따로 내십니다.</span></div>'; }
   function pay(M){ const P=M.pay||{m:[]};
     return sec('05','결제')+'<table class="kv">'+CG4+
       '<tr><th>결제 방법</th><td>'+['계좌이체','현금','카드'].map(p=>cb((P.m||[]).includes(p),p)).join('')+'</td><th>결제 상태</th><td>'+cb(!P.paid,'결제 대기')+cb(!!P.paid,'결제 완료')+'</td></tr>'+
       '<tr><th>입금 계좌</th><td colspan="3">'+nb(P.acct||'')+'</td></tr>'+
       '<tr><th>결제 금액</th><td class="big">'+won(M.T)+'</td><th>결제일</th><td>'+esc(P.paid?(P.payd||''):'')+'</td></tr></table>'+
-      '<p class="after">입금 계좌가 안내받으신 것과 다르면 입금하지 마시고, 1661-4214로 먼저 확인해 주십시오.</p>'; }
+      '<p class="after">안내받은 계좌와 다르면 입금 전에 1661-4214로 확인해 주십시오.</p>'; }
   function sign(M){ const m=String(M.msg||'').replace(/\r/g,'').split('\n').slice(0,3).join('\n').trim();
     return (m?'<div class="msg">'+(m.includes('\n')?'<b>전하는 말씀</b><p class="ml">'+esc(m)+'</p>':'<p><b>전하는 말씀</b>'+esc(m)+'</p>')+'</div>':'')+
       '<p class="conf"><span>위 내용으로 장례를 마치고, 정산 내역을 함께 확인하였습니다.</span><span class="date">'+esc(M.date||'20　　.　　.　　.')+'</span></p>'+
@@ -1508,7 +1508,7 @@ const SD=(()=>{
     L.push('','▶ 정산 금액: '+won(M.T));
     const P=M.pay||{m:[]}; if((P.m||[]).length) L.push('· 결제 방법: '+P.m.join(' · ')); if(P.acct) L.push('· 입금 계좌: '+P.acct); L.push('· '+(P.paid?'결제 완료'+(P.payd?' '+P.payd:''):'결제 대기'));
     if(M.msg) L.push('',String(M.msg).trim());
-    L.push('','※ 첫 견적이 끝 견적 · 부당한 추가 요금은 200% 돌려 드립니다.','※ 장례식장 시설 사용료 · 음식, 화장장 사용료, 장지 비용은 각 시설에 별도로 내십니다.');
+    L.push('','※ 첫 견적이 끝 견적 · 부당한 추가 요금은 200% 돌려 드립니다.','※ 장례식장 시설 사용료 · 음식, 화장장 사용료, 장지 비용은 각 시설에 따로 내십니다.');
     if(M.dir) L.push('담당 장례지도사 '+M.dir+(M.dirT?' '+M.dirT:'')); L.push('나만의장례 24시간 1661-4214 · www.myfuneral.co.kr');
     return L.join('\n'); }
   return {build,text,won,sw};
