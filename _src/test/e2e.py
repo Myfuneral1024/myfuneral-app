@@ -37,30 +37,28 @@ async def main():
         await join(boss,'김대표','010-1111-2222'); await shot(boss,'02_wait')
         print(' ', sql("select public.mf_set_admin('01011112222')"))
         await boss.click('#w-re'); await boss.wait_for_selector('.dash-h'); await shot(boss,'03_home_admin_empty')
-        # 본부 · 팀
+        # 본부 (2026-12-09 팀 없음)
         await boss.goto(U+'#/a/org'); await boss.wait_for_selector('#ah')
         for hq in ['서울본부','부산본부']:
             await boss.click('#ah'); await boss.fill('.sheet #nm', hq); await boss.click('.sheet [data-ok]'); await toast(boss); await boss.wait_for_selector('#ah')
-        for tn in ['서울1팀','서울2팀']:
-            await boss.locator('section.sec', has_text='서울본부').locator('[data-at]').click(); await boss.fill('.sheet #nm',tn); await boss.click('.sheet [data-ok]'); await boss.wait_for_timeout(600)
-        await boss.locator('section.sec', has_text='부산본부').locator('[data-at]').click(); await boss.fill('.sheet #nm','부산1팀'); await boss.click('.sheet [data-ok]'); await boss.wait_for_timeout(600)
+        assert await boss.locator('[data-at]').count()==0; print('  팀 등록 단추 없음')
         await shot(boss,'04_admin_org')
         # 직원 가입
-        cm,mem=await ctx_for(b); await join(mem,'박팀원','010-4444-5555',wish='서울1팀 팀원'); await shot(mem,'05_member_wait')
+        cm,mem=await ctx_for(b); await join(mem,'박팀원','010-4444-5555',wish='서울본부 팀장'); await shot(mem,'05_member_wait')
         ch,head=await ctx_for(b); await join(head,'이본부','010-2222-3333',wish='서울본부장')
         await boss.goto(U+'#/a'); await boss.wait_for_selector('[data-ap]'); await shot(boss,'06_admin_wait')
-        # 승인: 박팀원 → 팀원 · 서울본부 · 서울1팀
+        # 승인: 박팀원 → 팀장 · 서울본부 (팀 칸 없음)
         await boss.click('[data-ap] >> nth=1' if await boss.locator('[data-ap]').count()>1 else '[data-ap]')
         nm=await boss.inner_text('.sheet h2'); print('  승인 창:', nm)
         if '박팀원' in nm:
-            await boss.click('.sheet [data-r=member]'); await boss.select_option('.sheet #s-hq', label='서울본부'); await boss.select_option('.sheet #s-tm', label='서울1팀')
+            await boss.click('.sheet [data-r=member]'); await boss.select_option('.sheet #s-hq', label='서울본부'); assert await boss.locator('.sheet #s-tm').count()==0
         else:
             await boss.click('.sheet [data-r=head]'); await boss.select_option('.sheet #s-hq', label='서울본부')
         await shot(boss,'07_admin_approve_sheet', full=False)
         await boss.click('.sheet [data-ok]'); print('  ', await toast(boss)); await boss.wait_for_timeout(600)
         await boss.click('[data-ap]'); nm=await boss.inner_text('.sheet h2')
         if '박팀원' in nm:
-            await boss.click('.sheet [data-r=member]'); await boss.select_option('.sheet #s-hq', label='서울본부'); await boss.select_option('.sheet #s-tm', label='서울1팀')
+            await boss.click('.sheet [data-r=member]'); await boss.select_option('.sheet #s-hq', label='서울본부'); assert await boss.locator('.sheet #s-tm').count()==0
         else:
             await boss.click('.sheet [data-r=head]'); await boss.select_option('.sheet #s-hq', label='서울본부')
         await boss.click('.sheet [data-ok]'); print('  ', await toast(boss)); await boss.wait_for_timeout(600)

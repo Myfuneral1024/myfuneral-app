@@ -6,7 +6,8 @@
 -- 표: mf_hq(본부) · mf_team(팀) · mf_staff(직원) · mf_consult(사전 상담 · 가입증서) · mf_grave(장지 상담, 2026-12-09)
 --     mf_coupon(할인권) · mf_funeral(장례 행사) · mf_setting(직인 등) · mf_log(누가 언제 무엇을)
 -- 앱은 표를 직접 읽지 못하고, 아래 mf_ 함수로만 읽고 씁니다 (보는 범위를 함수가 지킴).
--- 보는 범위: 본사(admin) 전체 · 본부장(head) 자기 본부 · 팀장(leader) 자기 팀 · 팀원(member) 자기 것
+-- 보는 범위: 본사(admin) 전체 · 본부장(head) 자기 본부 · 선임팀장(leader) · 팀장(member) 자기 것
+-- 2026-12-09 팀 없이 본부만 쓴다 (사용자 지시 「본부만 설정하면 팀은 없어도 됨. 본부장 · 선임팀장 · 팀장(팀원)」). mf_team 표와 team_id 칸은 남겨 두지만 쓰지 않는다.
 -- 로그인 아이디는 휴대폰 번호 → 내부 이메일 「번호@staff.myfuneral.co.kr」 (메일은 보내지 않음)
 -- ════════════════════════════════════════════════════════════════════
 
@@ -159,6 +160,10 @@ alter table public.mf_grave enable row level security;
 revoke all on public.mf_grave from anon, authenticated;
 revoke all on public.mf_hq, public.mf_team, public.mf_staff, public.mf_consult, public.mf_funeral, public.mf_coupon, public.mf_log, public.mf_setting from anon, authenticated;
 
+-- 2026-12-09 팀 없이 본부만 : 팀에 속했던 직원은 그 팀의 본부로 옮기고 팀은 비운다
+update public.mf_staff s set hq_id = t.hq_id from public.mf_team t where s.team_id = t.id and s.hq_id is null;
+update public.mf_staff set team_id = null where team_id is not null;
+
 -- ── 가입하면 직원 줄을 「승인 대기」로 만든다 ──────────────────────────
 create or replace function public.mf_on_signup() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -194,7 +199,6 @@ language sql immutable as $$
   select me.role = 'admin'
       or p_owner = me.id
       or (me.role = 'head' and me.hq_id is not null and p_hq = me.hq_id)
-      or (me.role = 'leader' and me.team_id is not null and p_team = me.team_id)
 $$;
 
 create or replace function public.mf__code(prefix text) returns text language plpgsql volatile as $$
@@ -310,7 +314,6 @@ begin
     from public.mf_staff s left join public.mf_hq h on h.id = s.hq_id left join public.mf_team t on t.id = s.team_id
     where me.role = 'admin'
        or (me.role = 'head' and s.hq_id = me.hq_id and s.status <> 'pending')
-       or (me.role = 'leader' and s.team_id = me.team_id and s.status <> 'pending')
        or s.id = me.id), '[]'::jsonb);
 end $$;
 
@@ -323,12 +326,8 @@ begin
   if old.id is null then perform public.mf__err('직원을 찾지 못했습니다.'); end if;
   if p_role not in ('admin','head','leader','member') then perform public.mf__err('역할을 선택해 주십시오.'); end if;
   if p_status not in ('pending','active','stopped') then perform public.mf__err('상태를 선택해 주십시오.'); end if;
-  if p_team is not null then
-    select hq_id into v_hq from public.mf_team where id = p_team;
-    if v_hq is null then perform public.mf__err('팀을 찾지 못했습니다.'); end if;
-  end if;
-  if p_status = 'active' and p_role = 'head' and v_hq is null then perform public.mf__err('본부장은 본부를 선택해 주십시오.'); end if;
-  if p_status = 'active' and p_role in ('leader','member') and p_team is null then perform public.mf__err('팀장 · 팀원은 팀을 선택해 주십시오.'); end if;
+  if v_hq is not null and not exists (select 1 from public.mf_hq where id = v_hq) then perform public.mf__err('본부를 찾지 못했습니다.'); end if;
+  if p_status = 'active' and p_role in ('head','leader','member') and v_hq is null then perform public.mf__err('본부를 선택해 주십시오.'); end if;
   if p_id = me.id and p_status <> 'active' then perform public.mf__err('본인 계정은 사용 중지할 수 없습니다.'); end if;
   if old.role = 'admin' and old.status = 'active' and (p_role <> 'admin' or p_status <> 'active')
      and (select count(*) from public.mf_staff where role = 'admin' and status = 'active') <= 1 then
@@ -336,13 +335,13 @@ begin
   end if;
   update public.mf_staff set role = p_role, status = p_status,
     hq_id = v_hq,
-    team_id = case when p_role in ('admin','head') then null else p_team end,
+    team_id = null,
     approved_at = case when old.status = 'pending' and p_status = 'active' then now() else approved_at end,
     approved_by = case when old.status = 'pending' and p_status = 'active' then me.id else approved_by end
   where id = p_id;
   perform public.mf__log(case when old.status = 'pending' and p_status = 'active' then '가입 승인' else '직원 고침' end, 'staff:'||p_id,
-    jsonb_build_object('name', old.name, 'role', p_role, 'status', p_status, 'hq', v_hq, 'team', p_team,
-                       'before', jsonb_build_object('role', old.role, 'status', old.status, 'hq', old.hq_id, 'team', old.team_id)));
+    jsonb_build_object('name', old.name, 'role', p_role, 'status', p_status, 'hq', v_hq,
+                       'before', jsonb_build_object('role', old.role, 'status', old.status, 'hq', old.hq_id)));
 end $$;
 
 create or replace function public.mf_staff_reset_pw(p_id uuid) returns text
@@ -678,7 +677,7 @@ end $$;
 create or replace function public.mf__grave_json(g public.mf_grave) returns jsonb
 language sql stable security definer set search_path = public as $$
   select to_jsonb(g) || jsonb_build_object('owner_name', public.mf__name(g.owner_id), 'owner_phone', (select phone from public.mf_staff where id = g.owner_id),
-    'team_name', (select name from public.mf_team where id = g.team_id),
+    'team_name', (select name from public.mf_team where id = g.team_id), 'hq_name', (select name from public.mf_hq where id = g.hq_id),
     'cert_no', (select cert_no from public.mf_consult where id = g.consult_id),
     'updated_name', public.mf__name(g.updated_by))
 $$;

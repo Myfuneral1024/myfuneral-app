@@ -14,14 +14,15 @@
 - **비밀 키(sb_secret_ · service_role) · DB 비밀번호는 받지도 넣지도 않는다** (build.py 가 막음).
 - 프로젝트 만들 때 「Grant API access to new tables automatically」 끔 · 「Enable RLS automatically」 켬. Authentication → Email 「Confirm email」 끔(가입 메일 없음). Site URL `https://app.myfuneral.co.kr`.
 - SQL 을 바꾸면 사용자에게 `_src/myfuneral-app.sql` 전체를 SQL Editor 에 붙여 넣고 Run 해 달라고 한다 (여러 번 실행해도 됨). 바꾸기 전에 로컬 PostgreSQL 16 에서 두 번 실행 + `test/sql_test.py`.
-- 표는 RLS + `revoke` 로 막고 `mf_` 함수로만 읽고 쓴다(앱은 `/rest/v1/rpc` 만 씀). `mf__` 도움 함수 · `mf_on_signup` · `mf_set_admin` 은 앱에서 못 부른다. 표: `mf_hq` 본부 · `mf_team` 팀 · `mf_staff` 직원(admin 본사 · head 본부장 · leader 팀장 · member 팀원 / pending · active · stopped) · `mf_consult` 사전 상담(증서 `MF-G-…`) · `mf_coupon` 할인권 · `mf_funeral` 장례(`MF-F-…`, 자세한 것은 `data` jsonb) · `mf_grave` 장지 상담(`MF-J-…`, 사전 상담과 연결 가능, kind bong · tree · flat · sea · und / status open · visit · done · cancel) · `mf_setting`(직인 · 입금 계좌) · `mf_log`.
+- 표는 RLS + `revoke` 로 막고 `mf_` 함수로만 읽고 쓴다(앱은 `/rest/v1/rpc` 만 씀). `mf__` 도움 함수 · `mf_on_signup` · `mf_set_admin` 은 앱에서 못 부른다. 표: `mf_hq` 본부 · `mf_team` 팀 · `mf_staff` 직원(admin 본사 · head 본부장 · leader **선임팀장** · member **팀장** / pending · active · stopped) · `mf_consult` 사전 상담(증서 `MF-G-…`) · `mf_coupon` 할인권 · `mf_funeral` 장례(`MF-F-…`, 자세한 것은 `data` jsonb) · `mf_grave` 장지 상담(`MF-J-…`, 사전 상담과 연결 가능, kind bong · tree · flat · sea · und / status open · visit · done · cancel) · `mf_setting`(직인 · 입금 계좌) · `mf_log`.
+- **조직 (2026-12-09 「본부만 설정하면 팀은 없어도 됨. 본부장 · 선임팀장 · 팀장(팀원)」)**: 팀을 두지 않는다. 본사 아래 본부만, 직급은 본부장 · 선임팀장 · 팀장(코드 head · leader · member 그대로, 화면 이름만 `ROLE`). 보는 범위: 본사 전체 · 본부장 자기 본부 전체(직원 비밀번호 초기화 포함) · 선임팀장 · 팀장은 본인 담당만(`mf__see`). 선임팀장도 본부 필수. `mf_team` 표 · `team_id` 칸은 남겨 두지만 쓰지 않는다(SQL 실행 때 직원 team_id 는 비우고 팀의 본부로 옮김). 운영 관리 메뉴는 본사 · 본부장만(`isMgr`).
 - 로그인 아이디 = 휴대폰 번호 → 내부 이메일 `번호@staff.myfuneral.co.kr`. 처음 본사는 SQL Editor 에서 `select public.mf_set_admin('휴대폰번호');`.
 - Claude 작업 환경에서는 supabase.co 접속이 막혀 있다 → 실제 서버 확인은 브라우저로.
 - 서버 함수가 없으면(PGRST202 = SQL 을 아직 다시 실행 안 함) 앱은 「서버 설정이 아직 최신이 아닙니다…」를 띄운다. 그 밖의 영어 오류는 「요청을 처리하지 못했습니다… (오류 코드 ○○)」로 코드가 붙는다. 서버에 새 함수가 있는지는 브라우저로 `https://dgdksxnklktiijlfxhqk.supabase.co/rest/v1/rpc/함수이름?apikey=공개키` 를 열어 보면 된다 (PGRST202 = 없음, 42501 permission denied = 있음).
 
 ## 3. 화면 (2026-12-09 시안 B)
 - 틀: **왼쪽 메뉴** — PC(1024px 이상)는 숯검정 사이드바 항상 표시(`body.has-side`, 폭 `--side`), 휴대폰은 위 줄 숯검정 + ☰ 로 왼쪽 서랍이 열림(`openMenu` · Esc · 바깥 누르면 닫힘). 하위 메뉴는 아코디언(`.m-kids` 0fr→1fr). 아래 탭 메뉴는 없앴다(`--nav:0`). `frame({title,back,wide})` · `menuDef()` 에서 메뉴를 고친다.
-- 메뉴: 대시보드 `/` · 사전 상담(상담 내역 `/c` · 신규 상담 작성 `/c/new` · 가입증서 · 할인권 발급 `/issue` · 장지 상담 `/g` · 가입증서 발급 내역 `/c?s=active`) · 장례 관리(진행 중인 장례 · 장례 접수 · 정산서 발행 `/f?s=live&m=s` · 서식 출력 `/forms` · 정산 완료 내역) · 할인권 관리(할인권 발급 `/k/new` · 조회 · 등록 현황) · 운영 관리(본사: 가입 승인 · 직원 관리 · 조직 관리 · 회사 설정 / 본부장 · 팀장: 우리 본부 · 팀 직원) · 아래 계정 정보 · 로그아웃.
+- 메뉴: 대시보드 `/` · 사전 상담(상담 내역 `/c` · 신규 상담 작성 `/c/new` · 가입증서 · 할인권 발급 `/issue` · 장지 상담 `/g` · 가입증서 발급 내역 `/c?s=active`) · 장례 관리(진행 중인 장례 · 장례 접수 · 정산서 발행 `/f?s=live&m=s` · 서식 출력 `/forms` · 정산 완료 내역) · 할인권 관리(할인권 발급 `/k/new` · 조회 · 등록 현황) · 운영 관리(본사: 가입 승인 · 직원 관리 · 조직 관리(본부만) · 회사 설정 / 본부장: 우리 본부 직원) · 아래 계정 정보 · 로그아웃.
 - 대시보드: 날짜 · 「○○ 님, 안녕하십니까」 · 바로가기 · 숫자 카드(`mf_dash`: 진행 중인 장례 · 이번 달 사전 상담 · 가입 승인 대기(본사)/현장 답사 예정 · 이번 달 정산 완료, 실패하면 숨김) · 가입자 조회 · 목록 두 개.
 - 장지 상담 `/g` · `/g/new?c=상담ID`(사전 상담에서 들어오면 고객 정보 채움) · `/g/:id` · `/g/:id/edit`: 01 상담 고객 · 02 희망 장지(종류 · 지역 · 예산 · 모실 분 수 · 종교 · 검토 중인 장지) · 03 현장 답사(날짜가 있으면 상태 「답사 예정」) · 04 메모 · 진행 상태 · 05 개인정보 동의. 「상담 내용 복사」로 고객 안내 글. 사전 상담 상세 아래에 「장지 상담」 칸.
 - **서식 출력 (2026-12-09)**: 장례 상담서(A4 4장 `CSDOC`) · 장례 일정표(A4 1장 `SCDOC`). 장례 기록 `/f/:id/cs` · `/f/:id/sc`, 사전 상담 `/c/:id/cs`, 빈 서식 `/p/cs?t=fam|nob` · `/p/sc`, 모음 `/forms`. 칸 값 P 는 `pBlank` · `pFromFuneral` · `pFromConsult` 로 만든다. 상담서 모양 · 셈은 홈페이지 관리자 메뉴 「상담서 · 장례 계획서 만들기」(홈페이지 `_src/admin` consult.html 의 CS · .cs CSS)와 같다 — 한쪽을 고치면 다른 쪽도. 상담서 합계 = 앱 장례 비용 합계(유골함 · 거리 추가 · 기타 할인 포함, 시험에서 정산서 금액과 같은지 확인). 인쇄는 `#print-host` 에 class 를 바꿔 넣는다(정산서 `doc` · 서식 `cs`). 이미지 저장은 `pageCanvas`.
@@ -44,3 +45,4 @@
 - 2026-12-09 이 저장소로 옮김 · 주소 app.myfuneral.co.kr · 수파베이스 연결 · 가격을 12-08 판(장의버스 기본 · 도우미 장례 기간 동안 · 정산서 한 장)으로 맞춤.
 - 2026-12-09 시안 B(왼쪽 메뉴 · 아코디언 · PC/휴대폰 따로) · 대시보드 · 장지 상담(`mf_grave`) · 합니다체 정리. SQL 바뀜 → 사용자가 SQL Editor 에서 다시 실행.
 - 2026-12-09 서식 출력(장례 상담서 · 장례 일정표) · 가입증서 · 할인권 따로 발급 · 정산서 제목 안 보이던 것 고침(`.apptop`).
+- 2026-12-09 팀 없이 본부만 · 직급 본부장 · 선임팀장 · 팀장. 선임팀장은 본인 담당만 봄(바꾸려면 `mf__see`). SQL 바뀜 → 사용자가 SQL Editor 에서 다시 실행.
