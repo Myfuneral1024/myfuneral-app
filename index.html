@@ -429,7 +429,7 @@ body.hasbar #toast{bottom:calc(var(--nav) + 92px + env(safe-area-inset-bottom,0p
     last.set(el,el.value); },true);
 })();
 /* ══ 설정 ══ */
-const CFG={url:"https://dgdksxnklktiijlfxhqk.supabase.co",key:"sb_publishable_CsGe5WvYXHAybmkogJH0MA_SxVXTKrR",ver:"2026.12.09-1352"};
+const CFG={url:"https://dgdksxnklktiijlfxhqk.supabase.co",key:"sb_publishable_CsGe5WvYXHAybmkogJH0MA_SxVXTKrR",ver:"2026.12.09-1406"};
 const READY=!/^__/.test(CFG.url)&&!/^__/.test(CFG.key);
 const MAIL='@staff.myfuneral.co.kr';
 const $=(s,r)=>(r||document).querySelector(s), $$=(s,r)=>[...(r||document).querySelectorAll(s)];
@@ -525,7 +525,9 @@ async function rpc(fn,args,again){
   catch(e){ throw new Error('인터넷 연결을 확인해 주십시오.'); }
   const t=await r.text(); let j=null; try{ j=t?JSON.parse(t):null; }catch(e){}
   if(r.status===401&&!again&&sess){ try{ await refresh(); return rpc(fn,args,true); }catch(e){ drop(); showLogin(); throw new Error('다시 로그인해 주십시오.'); } }
-  if(!r.ok){ const m=j&&j.message||''; if(/승인을 기다리|멈춘 계정|중지된 계정/.test(m)){ boot(); } throw new Error(m&&/[가-힣]/.test(m)?m:'요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주십시오.'); }
+  if(!r.ok){ const m=j&&j.message||'', code=String(j&&j.code||r.status); if(/승인을 기다리|멈춘 계정|중지된 계정/.test(m)){ boot(); }
+    if(code==='PGRST202') throw new Error('서버 설정이 아직 최신이 아닙니다. 본사에서 수파베이스 SQL을 다시 실행하면 사용하실 수 있습니다.');   /* 새 기능의 서버 함수가 아직 없음 (2026-12-09) */
+    throw new Error(m&&/[가-힣]/.test(m)?m:'요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주십시오. (오류 코드 '+code+')'); }
   return j; }
 
 /* ══ 상태 ══ */

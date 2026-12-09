@@ -17,6 +17,7 @@
 - 표는 RLS + `revoke` 로 막고 `mf_` 함수로만 읽고 쓴다(앱은 `/rest/v1/rpc` 만 씀). `mf__` 도움 함수 · `mf_on_signup` · `mf_set_admin` 은 앱에서 못 부른다. 표: `mf_hq` 본부 · `mf_team` 팀 · `mf_staff` 직원(admin 본사 · head 본부장 · leader 팀장 · member 팀원 / pending · active · stopped) · `mf_consult` 사전 상담(증서 `MF-G-…`) · `mf_coupon` 할인권 · `mf_funeral` 장례(`MF-F-…`, 자세한 것은 `data` jsonb) · `mf_grave` 장지 상담(`MF-J-…`, 사전 상담과 연결 가능, kind bong · tree · flat · sea · und / status open · visit · done · cancel) · `mf_setting`(직인 · 입금 계좌) · `mf_log`.
 - 로그인 아이디 = 휴대폰 번호 → 내부 이메일 `번호@staff.myfuneral.co.kr`. 처음 본사는 SQL Editor 에서 `select public.mf_set_admin('휴대폰번호');`.
 - Claude 작업 환경에서는 supabase.co 접속이 막혀 있다 → 실제 서버 확인은 브라우저로.
+- 서버 함수가 없으면(PGRST202 = SQL 을 아직 다시 실행 안 함) 앱은 「서버 설정이 아직 최신이 아닙니다…」를 띄운다. 그 밖의 영어 오류는 「요청을 처리하지 못했습니다… (오류 코드 ○○)」로 코드가 붙는다. 서버에 새 함수가 있는지는 브라우저로 `https://dgdksxnklktiijlfxhqk.supabase.co/rest/v1/rpc/함수이름?apikey=공개키` 를 열어 보면 된다 (PGRST202 = 없음, 42501 permission denied = 있음).
 
 ## 3. 화면 (2026-12-09 시안 B)
 - 틀: **왼쪽 메뉴** — PC(1024px 이상)는 숯검정 사이드바 항상 표시(`body.has-side`, 폭 `--side`), 휴대폰은 위 줄 숯검정 + ☰ 로 왼쪽 서랍이 열림(`openMenu` · Esc · 바깥 누르면 닫힘). 하위 메뉴는 아코디언(`.m-kids` 0fr→1fr). 아래 탭 메뉴는 없앴다(`--nav:0`). `frame({title,back,wide})` · `menuDef()` 에서 메뉴를 고친다.
