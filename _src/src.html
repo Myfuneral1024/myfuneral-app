@@ -1161,7 +1161,7 @@ function certText(c){ const o=[], D=c.discounts||[], ds=D.reduce((s,x)=>s+(+x.am
   if(c.target_name||c.relation) o.push('· 모실 분: '+(c.target_name?c.target_name+' 님'+(c.relation?' ('+c.relation+')':''):c.relation));
   o.push('· 상품: '+(on?PROD[c.product].n+' '+man(pa)+' ('+(c.burial==='bur'?'매장':'화장')+' 기준)':'상담 때 결정 (무빈소장 139만 원 · 가족장 199만 원, 화장 기준)'));
   if(D.length){ o.push('· 할인 내역'); D.forEach(x=>o.push('  - '+x.name+' −'+man(+x.amount)+(x.code?' (번호 '+x.code+')':''))); if(c.cond) o.push('  - 조건: '+c.cond); o.push('  → 할인 합계 −'+man(ds)+(on?' · 할인 뒤 상품 금액 '+man(Math.max(0,pa-ds)):'')); }
-  o.push('', '가입비 · 월 납입금이 없습니다.', '미리 내는 돈 없이 장례를 마친 뒤 정산합니다.', '첫 견적이 끝 견적 · 부당한 추가 요금은 200% 돌려 드립니다.');
+  o.push('', '가입비 · 월 납입금이 없습니다.', '미리 내는 돈 없이 장례를 마친 뒤 정산합니다.', '부당한 추가 요금은 200% 돌려 드립니다.');
   if(c.note) o.push('', c.note);
   o.push('', '장례가 발생하시면 1661-4214(24시간)로 전화 주십시오.', '증서 번호나 성함을 말씀해 주시면 됩니다.');
   o.push('담당 '+[c.owner_name,telFmt(c.owner_phone)].filter(Boolean).join(' '), 'www.myfuneral.co.kr · 카카오톡 @나만의장례');
@@ -1219,7 +1219,7 @@ async function drawCert(c){
     if(on) DR.push({k:'할인 뒤 금액',v:PROD[c.product].n+' '+man(pa)+' − '+man(dsum),a:won(Math.max(0,pa-dsum)),strong:1,sub:['구성을 바꾸시면 달라집니다','장례식장 · 화장장 · 장지 비용은 쓰신 만큼 별도']});
     y=tableC(x,X0,X1,y,DR); }
   y+=36; const ph=110; x.fillStyle='#f1f1ee'; x.fillRect(X0,y,X1-X0,ph); x.fillStyle=DARK; x.fillRect(X0,y,6,ph);
-  x.textAlign='left'; x.fillStyle=INK; x.font=fnt(700,28); x.fillText('첫 견적이 끝 견적 · 부당한 추가 요금은 200% 돌려 드립니다',X0+30,y+48); x.font=fnt(500,25); x.fillStyle=INK2; x.fillText('미리 내시는 돈 없이 장례를 모두 마친 뒤 한 번에 정산합니다.',X0+30,y+88); y+=ph;
+  x.textAlign='left'; x.fillStyle=INK; x.font=fnt(700,28); x.fillText('부당한 추가 요금은 200% 돌려 드립니다',X0+30,y+48); x.font=fnt(500,25); x.fillStyle=INK2; x.fillText('미리 내시는 돈 없이 장례를 모두 마친 뒤 한 번에 정산합니다.',X0+30,y+88); y+=ph;
   y+=24; const ch=172; x.fillStyle=DARK; x.fillRect(X0,y,X1-X0,ch);
   x.textAlign='left'; x.fillStyle='#fff'; x.font=fnt(700,28); x.fillText('장례가 발생하시면',X0+36,y+58);
   x.font=fnt(500,23); x.fillStyle='#d8d8d4'; x.fillText('365일 24시간 · 전화 한 통이면 저희가 모두 맡습니다',X0+36,y+98); x.fillText('증서 번호나 성함을 말씀해 주십시오',X0+36,y+134);
@@ -1419,7 +1419,7 @@ on(/^\/f\/(\d+)$/,async m=>{
     (d.memo?'<section class="sec"><h2 class="sec-h">메모</h2><p style="white-space:pre-wrap">'+esc(d.memo)+'</p></section>':'')+
     '<section class="sec"><h2 class="sec-h">기록</h2><ul class="log" id="lg"><li>불러오는 중…</li></ul></section></div>');
   $('#b-sch').onclick=()=>copyText(schText(f),'일정 글 복사 완료');
-  $('#b-cost').onclick=()=>{ const o=['[나만의장례] 故 '+(f.deceased_name||'')+' 님 장례 비용']; L.forEach(l=>o.push('· '+l.g+' '+l.t+' — '+(l.req?'필수':sgn(l.v)))); o.push('합계 '+sgn(tot),'','첫 견적이 끝 견적 · 부당한 추가 요금은 200% 돌려 드립니다.','장례식장 시설 · 음식 · 화장장 · 장지 비용은 사용하신 만큼 별도입니다.','나만의장례 24시간 1661-4214'); copyText(o.join('\n'),'비용 글 복사 완료'); };
+  $('#b-cost').onclick=()=>{ const o=['[나만의장례] 故 '+(f.deceased_name||'')+' 님 장례 비용']; L.forEach(l=>o.push('· '+l.g+' '+l.t+' — '+(l.req?'필수':sgn(l.v)))); o.push('합계 '+sgn(tot),'','부당한 추가 요금은 200% 돌려 드립니다.','장례식장 시설 · 음식 · 화장장 · 장지 비용은 사용하신 만큼 별도입니다.','나만의장례 24시간 1661-4214'); copyText(o.join('\n'),'비용 글 복사 완료'); };
   showLog('funeral:'+f.id);
 });
 
@@ -1466,7 +1466,7 @@ const SD=(()=>{
       (M.disc.length?M.disc.map(d=>'<tr><th>할인</th><td>'+nb(d.t)+(d.s?'<small>'+nb(d.s)+'</small>':'')+'</td><td class="amt">'+won(-d.v)+'</td></tr>').join(''):'<tr><th>할인</th><td>없음</td><td class="amt">0원</td></tr>');
     return sec('04','정산 금액')+'<table class="est tot"><colgroup><col style="width:30mm"><col style="width:102mm"><col style="width:50mm"></colgroup><tbody>'+r+'</tbody>'+
       '<tfoot><tr><th>정산 금액</th><td>기본 상품'+(M.C?(M.C>0?' + ':' − ')+'추가 · 변경':'')+(M.D?' − 할인':'')+'</td><td class="amt total">'+won(M.T)+'</td></tr></tfoot></table>'+
-      '<div class="prom"><b>첫 견적이 끝 견적 · 부당한 추가 요금은 200% 돌려 드립니다.</b><span>장례식장 시설 사용료 · 음식, 화장장 사용료, 장지 비용은 각 시설에 따로 내십니다.</span></div>'; }
+      '<div class="prom"><b>부당한 추가 요금은 200% 돌려 드립니다.</b><span>장례식장 시설 사용료 · 음식, 화장장 사용료, 장지 비용은 각 시설에 따로 내십니다.</span></div>'; }
   function pay(M){ const P=M.pay||{m:[]};
     return sec('05','결제')+'<table class="kv">'+CG4+
       '<tr><th>결제 방법</th><td>'+['계좌이체','현금','카드'].map(p=>cb((P.m||[]).includes(p),p)).join('')+'</td><th>결제 상태</th><td>'+cb(!P.paid,'결제 대기')+cb(!!P.paid,'결제 완료')+'</td></tr>'+
@@ -1508,7 +1508,7 @@ const SD=(()=>{
     L.push('','▶ 정산 금액: '+won(M.T));
     const P=M.pay||{m:[]}; if((P.m||[]).length) L.push('· 결제 방법: '+P.m.join(' · ')); if(P.acct) L.push('· 입금 계좌: '+P.acct); L.push('· '+(P.paid?'결제 완료'+(P.payd?' '+P.payd:''):'결제 대기'));
     if(M.msg) L.push('',String(M.msg).trim());
-    L.push('','※ 첫 견적이 끝 견적 · 부당한 추가 요금은 200% 돌려 드립니다.','※ 장례식장 시설 사용료 · 음식, 화장장 사용료, 장지 비용은 각 시설에 따로 내십니다.');
+    L.push('','※ 부당한 추가 요금은 200% 돌려 드립니다.','※ 장례식장 시설 사용료 · 음식, 화장장 사용료, 장지 비용은 각 시설에 따로 내십니다.');
     if(M.dir) L.push('담당 장례지도사 '+M.dir+(M.dirT?' '+M.dirT:'')); L.push('나만의장례 24시간 1661-4214 · www.myfuneral.co.kr');
     return L.join('\n'); }
   return {build,text,won,sw};
@@ -1736,7 +1736,7 @@ const CSDOC=(()=>{ const {e,cb,box,gp,td,dp,tp,hm,yr,LOGO_BIG,LOGO_SM,sh,CG4,lis
     rows.push('<tr class="cont"><td>'+cb(P.cp,'사전 상담 감사 할인권 <b>−10</b>만 원')+'　번호 MF-'+gp(P.cp?cpn:'',30)+'</td></tr>');
     return '<section class="page p2 '+(f?'fam':'nob')+'">'+headSm(ty)+sh('04','장례 견적','<b>'+ty+' 상품 '+B+'만 원</b> (화장 기준 · 매장은 +20만 원) · 홈페이지 가격표와 같음')+
       '<table class="grid est"><colgroup><col style="width:28mm"><col style="width:124mm"><col style="width:30mm"></colgroup><thead><tr><th>구분</th><th>고르실 것</th><th>금액</th></tr></thead><tbody>'+rows.join('')+'</tbody>'+
-      '<tfoot><tr><th>합계</th><td><b>첫 견적이 끝 견적</b> · 부당한 추가 요금은 200% 돌려 드립니다</td><td class="amt tot">'+am(D.T)+'</td></tr></tfoot></table>'+
+      '<tfoot><tr><th>합계</th><td><b>부당한 추가 요금은 200% 돌려 드립니다</b></td><td class="amt tot">'+am(D.T)+'</td></tr></tfoot></table>'+
       '<div class="two"><div class="box"><h3>무료로 해 드리는 것</h3>'+lis(['고인 이송 차량','모바일 부고','장지 안내 · 화장 예약','장제급여 청구 서류 안내'])+'</div>'+
       '<div class="box"><h3>별도 비용 (쓰신 만큼)</h3>'+lis(['장례식장 빈소 · 안치실 · 입관실 사용료','음식 · 접객 비용','화장장 사용료 · 장지 비용','장의 차량 200km 넘으면 1km당 1,800원'])+'</div></div>'+
       '<p class="pay">미리 내는 돈 없이, 장례를 모두 마친 뒤 한 번에 정산합니다.</p>'+foot(2)+'</section>'; }
