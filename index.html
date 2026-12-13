@@ -607,7 +607,7 @@ body.hasbar #toast{bottom:calc(var(--nav) + 92px + env(safe-area-inset-bottom,0p
     last.set(el,el.value); },true);
 })();
 /* ══ 설정 ══ */
-const CFG={url:"https://dgdksxnklktiijlfxhqk.supabase.co",key:"sb_publishable_CsGe5WvYXHAybmkogJH0MA_SxVXTKrR",ver:"2026.12.10-1015"};
+const CFG={url:"https://dgdksxnklktiijlfxhqk.supabase.co",key:"sb_publishable_CsGe5WvYXHAybmkogJH0MA_SxVXTKrR",ver:"2026.12.13-1420"};
 const READY=!/^__/.test(CFG.url)&&!/^__/.test(CFG.key);
 const MAIL='@staff.myfuneral.co.kr';
 const $=(s,r)=>(r||document).querySelector(s), $$=(s,r)=>[...(r||document).querySelectorAll(s)];
@@ -1986,14 +1986,16 @@ on(/^\/a\/(wait|staff|org|perm|set)$/,async m=>{
     $$('[data-eh]').forEach(b=>b.onclick=()=>{ const h=org.find(x=>x.id==b.dataset.eh); nameSheet('본부 수정',h.name,h.active,(n,a)=>rpc('mf_save_hq',{p_id:h.id,p_name:n,p_active:a})); });
   }
   if(tab==='perm'){ let S={}; try{ S=await rpc('mf_settings'); }catch(e){} const PM=JSON.parse(JSON.stringify(S.perm||PERM_DEF)); const RS=['head','leader','member'];
+    const oldSrv=!S.perm; /* 2026-12-13 서버에 직급별 권한 SQL 이 없으면(mf_settings 에 perm 없음) 저장이 「변경할 수 없는 설정」으로 막혔음 → 안내 */
     const draw=()=>{ box.innerHTML='<section class="sec"><h2 class="sec-h">직급별 권한</h2><p class="note">직급별로 할 수 있는 일 설정 · 본사는 항상 전체 권한 · 저장 즉시 서버 적용, 직원 앱은 다시 열 때 반영</p>'+
+      (oldSrv?'<p class="warn" role="alert">서버 업데이트 필요 · 서버에 권한 기능이 아직 없어 저장 불가</p>':'')+
       '<div class="ptbl" role="table" aria-label="직급별 권한"><div class="ph pl" role="columnheader">권한</div>'+RS.map(r=>'<div class="ph" role="columnheader">'+ROLE[r]+'</div>').join('')+
       PERM_KEYS.map(([k,l,dsc])=>'<div class="pl" role="rowheader"><b>'+esc(l)+'</b><span>'+esc(dsc)+'</span></div>'+RS.map(r=>'<div role="cell"><label><input type="checkbox" data-pr="'+r+'" data-pk="'+k+'"'+(PM[r]&&PM[r][k]?' checked':'')+' aria-label="'+esc(ROLE[r]+' · '+l)+'"></label></div>').join('')).join('')+'</div>'+
       '<div class="grid2" style="margin-top:12px"><button class="btn btn-l" id="pdef">기본값으로</button><button class="btn btn-p" id="psave">저장</button></div></section>';
       $$('[data-pr]').forEach(i=>i.onchange=()=>{ const r=i.dataset.pr, k=i.dataset.pk; PM[r][k]=i.checked;
         if(k==='edit_hq'&&i.checked) PM[r].view_hq=true; if(k==='view_hq'&&!i.checked) PM[r].edit_hq=false; draw(); });
       $('#pdef').onclick=()=>{ RS.forEach(r=>PM[r]=Object.assign({},PERM_DEF[r])); draw(); toast('기본값 불러오기 완료 · 저장을 누르세요'); };
-      $('#psave').onclick=async()=>{ try{ await rpc('mf_setting_set',{p_key:'perm',p_value:JSON.stringify(PM)}); toast('권한 저장 완료'); }catch(x){ fail(x); } }; };
+      $('#psave').onclick=async()=>{ if(oldSrv){ toast('서버 업데이트 필요 · 저장 불가'); return; } try{ await rpc('mf_setting_set',{p_key:'perm',p_value:JSON.stringify(PM)}); toast('권한 저장 완료'); }catch(x){ fail(x); } }; };
     draw(); }
   if(tab==='set'){ box.innerHTML='<section class="sec"><h2 class="sec-h">직인</h2><p class="note">가입증서에 찍히는 회사 직인 · 한 번 등록하면 모든 직원 증서에 표시 · 흰 바탕에 도장만 있는 사진 권장</p>'+
       '<div class="row">'+(SETTINGS.stamp?'<img src="'+esc(SETTINGS.stamp)+'" alt="현재 직인" width="72" height="72" style="object-fit:contain;border:1px solid var(--line);border-radius:4px;background:#fff">':'<span class="note">등록된 직인 없음 · 증서에는 「(인)」 표시</span>')+'</div>'+
