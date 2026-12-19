@@ -607,7 +607,7 @@ body.hasbar #toast{bottom:calc(var(--nav) + 92px + env(safe-area-inset-bottom,0p
     last.set(el,el.value); },true);
 })();
 /* ══ 설정 ══ */
-const CFG={url:"https://dgdksxnklktiijlfxhqk.supabase.co",key:"sb_publishable_CsGe5WvYXHAybmkogJH0MA_SxVXTKrR",ver:"2026.12.13-1701"};
+const CFG={url:"https://dgdksxnklktiijlfxhqk.supabase.co",key:"sb_publishable_CsGe5WvYXHAybmkogJH0MA_SxVXTKrR",ver:"2026.12.19-1028"};
 const READY=!/^__/.test(CFG.url)&&!/^__/.test(CFG.key);
 const MAIL='@staff.myfuneral.co.kr';
 const $=(s,r)=>(r||document).querySelector(s), $$=(s,r)=>[...(r||document).querySelectorAll(s)];
@@ -1155,16 +1155,19 @@ async function showLog(target){ try{ const r=await rpc('mf_log_list',{p_target:t
 function saveFile(name,blob){ try{ const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),5000); }catch(e){ toast('저장 실패'); } }
 function copyText(t,ok){ let p; try{ p=navigator.clipboard.writeText(t); }catch(e){ p=Promise.reject(e); }
   p.then(()=>toast(ok||'복사 완료')).catch(()=>{ const ta=document.createElement('textarea'); ta.value=t; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); let k=false; try{ k=document.execCommand('copy'); }catch(e){} ta.remove(); toast(k?(ok||'복사 완료'):'복사 실패'); }); }
+/* 상품 이름 + 화장 · 매장 : 무빈소장 (화장) · 가족장 (3일장 · 매장) */
+const certPN=c=>{ const n=PROD[c.product].n, b=c.burial==='bur'?'매장':'화장'; return /\)$/.test(n)?n.replace(/\)$/,' · '+b+')'):n+' ('+b+')'; };
 function certText(c){ const o=[], D=c.discounts||[], ds=D.reduce((s,x)=>s+(+x.amount||0),0), on=c.product!=='und', pa=on?PROD[c.product].p[c.burial]*10000:0;
   o.push('[나만의장례] 후불제 상조 가입증서', c.client_name+' 님, 가입해 주셔서 고맙습니다.', '');
   o.push('· 증서 번호: '+c.cert_no, '· 가입일: '+fmtDot(c.joined_on));
-  if(c.target_name||c.relation) o.push('· 모실 분: '+(c.target_name?c.target_name+' 님'+(c.relation?' ('+c.relation+')':''):c.relation));
-  o.push('· 상품: '+(on?PROD[c.product].n+' '+man(pa)+' ('+(c.burial==='bur'?'매장':'화장')+' 기준)':'상담 때 결정 (무빈소장 139만 원 · 가족장 199만 원, 화장 기준)'));
-  if(D.length){ o.push('· 할인 내역'); D.forEach(x=>o.push('  - '+x.name+' −'+man(+x.amount)+(x.code?' (번호 '+x.code+')':''))); if(c.cond) o.push('  - 조건: '+c.cond); o.push('  → 할인 합계 −'+man(ds)+(on?' · 할인 뒤 상품 금액 '+man(Math.max(0,pa-ds)):'')); }
+  o.push('· 상품: '+(on?certPN(c)+' '+man(pa):'상담 때 결정'));
+  D.forEach(x=>o.push('· '+x.name+' −'+man(+x.amount)+(x.code?' (번호 '+x.code+')':''))); if(c.cond) o.push('· 조건: '+c.cond);
+  if(D.length) o.push('· 총 공제 금액: −'+man(ds));
+  if(on) o.push('· 총 금액: '+man(Math.max(0,pa-ds)));
   o.push('', '가입비 · 월 납입금이 없습니다.', '미리 내는 돈 없이 장례를 마친 뒤 정산합니다.', '부당한 추가 요금은 200% 돌려 드립니다.');
   if(c.note) o.push('', c.note);
   o.push('', '장례가 발생하시면 1661-4214(24시간)로 전화 주십시오.', '증서 번호나 성함을 말씀해 주시면 됩니다.');
-  o.push('담당 '+[c.owner_name,telFmt(c.owner_phone)].filter(Boolean).join(' '), 'www.myfuneral.co.kr · 카카오톡 @나만의장례');
+  o.push('', 'www.myfuneral.co.kr · 대표번호 1661-4214');
   return o.join('\n'); }
 
 /* ── 가입증서 그림 (가입증서 만들기 파일과 같은 모양) ── */
@@ -1204,36 +1207,27 @@ async function drawCert(c){
   x.textAlign='left'; x.font=fnt(500,23); x.fillStyle=MUTE; x.fillText('증서 번호',X0,y); x.font=fnt(700,26); x.fillStyle=INK; x.fillText(c.cert_no,X0+112,y);
   const ds=fmtDot(c.joined_on); x.textAlign='right'; x.font=fnt(700,26); x.fillText(ds,X1,y); const dw=x.measureText(ds).width; x.font=fnt(500,23); x.fillStyle=MUTE; x.fillText('가입일',X1-dw-14,y);
   y+=22; x.fillStyle='#c9c9c4'; x.fillRect(X0,y,X1-X0,1.5);
-  y=secHeadC(x,X0,y,'01','가입 정보');
-  const R=[{k:'가입하신 분',v:c.client_name+' 님'}]; if(c.client_phone) R.push({k:'휴대폰',v:telMask(c.client_phone)});
-  if(c.target_name) R.push({k:'모실 분',v:c.target_name+' 님'+(c.relation?' ('+c.relation+')':'')}); else if(c.relation) R.push({k:'모실 분',v:c.relation});
-  const on=c.product!=='und', pa=on?PROD[c.product].p[c.burial]*10000:0;
-  if(on) R.push({k:'상품',v:PROD[c.product].n+' · '+(c.burial==='bur'?'매장':'화장'),a:won(pa),sub:[PROD[c.product].inc,'가입일 기준 금액입니다']});
-  else R.push({k:'상품',v:'상담 때 함께 정합니다',sub:['무빈소장 139만 원 · 가족장 199만 원 (화장 기준)']});
+  /* 2026-12-14 시안 B : 한 표 · 총 금액 띠 · 전화와 200%를 한 상자로 */
+  const on=c.product!=='und', pa=on?PROD[c.product].p[c.burial]*10000:0, D=c.discounts||[], dsum=D.reduce((s,d)=>s+(+d.amount||0),0);
+  y=secHeadC(x,X0,y,'01','가입 내역');
+  const R=[{k:'가입하신 분',v:c.client_name+' 님'}]; if(c.client_phone) R.push({k:'휴대폰',v:telFmt(c.client_phone)});
+  R.push(on?{k:'상품',v:certPN(c),a:won(pa)}:{k:'상품',v:'상담 때 결정'});
+  D.forEach(d=>R.push({k:'할인',v:d.name+(d.code?' ('+d.code+')':''),a:'−'+won(+d.amount)})); if(c.cond) R.push({k:'조건',v:c.cond});
+  if(D.length) R.push({k:'총 공제 금액',v:'',a:'−'+won(dsum)});
   y=tableC(x,X0,X1,y,R);
-  const D=c.discounts||[], dsum=D.reduce((s,d)=>s+(+d.amount||0),0);
-  if(D.length){ y=secHeadC(x,X0,y+8,'02','할인 내역');
-    const DR=D.map(d=>({k:'할인',v:d.name,a:'−'+won(+d.amount),sub:d.kind==='sup'?[SUP_SUB_F]:(d.kind==='cp'?[(d.code?'번호 '+d.code+' · ':'')+CP_SUB_F]:[])}));
-    if(c.cond) DR.push({k:'조건',v:c.cond});
-    DR.push({k:'할인 합계',v:'정산 때 빼 드립니다',a:'−'+won(dsum),strong:1});
-    if(on) DR.push({k:'할인 뒤 금액',v:PROD[c.product].n+' '+man(pa)+' − '+man(dsum),a:won(Math.max(0,pa-dsum)),strong:1,sub:['구성을 바꾸시면 달라집니다','장례식장 · 화장장 · 장지 비용은 쓰신 만큼 별도']});
-    y=tableC(x,X0,X1,y,DR); }
-  y+=36; const ph=110; x.fillStyle='#f1f1ee'; x.fillRect(X0,y,X1-X0,ph); x.fillStyle=DARK; x.fillRect(X0,y,6,ph);
-  x.textAlign='left'; x.fillStyle=INK; x.font=fnt(700,28); x.fillText('부당한 추가 요금은 200% 돌려 드립니다',X0+30,y+48); x.font=fnt(500,25); x.fillStyle=INK2; x.fillText('미리 내시는 돈 없이 장례를 모두 마친 뒤 한 번에 정산합니다.',X0+30,y+88); y+=ph;
-  y+=24; const ch=172; x.fillStyle=DARK; x.fillRect(X0,y,X1-X0,ch);
-  x.textAlign='left'; x.fillStyle='#fff'; x.font=fnt(700,28); x.fillText('장례가 발생하시면',X0+36,y+58);
-  x.font=fnt(500,23); x.fillStyle='#d8d8d4'; x.fillText('365일 24시간 · 전화 한 통이면 저희가 모두 맡습니다',X0+36,y+98); x.fillText('증서 번호나 성함을 말씀해 주십시오',X0+36,y+134);
-  x.textAlign='right'; x.fillStyle='#fff'; x.font=fnt(900,64,SERIF); x.fillText('1661-4214',X1-36,y+110); y+=ch;
+  if(on){ y+=20; const th=118; x.fillStyle=DARK; x.fillRect(X0,y,X1-X0,th); x.textAlign='left'; x.fillStyle='#fff'; x.font=fnt(700,32); x.fillText('총 금액',X0+36,y+72);
+    x.textAlign='right'; x.font=fnt(900,58,SERIF); x.fillText(won(Math.max(0,pa-dsum)),X1-36,y+80); y+=th; }
+  y+=24; const bh=150; x.strokeStyle=INK; x.lineWidth=2; x.strokeRect(X0,y,X1-X0,bh);
+  x.textAlign='left'; x.fillStyle=INK; x.font=fnt(700,27); x.fillText('장례가 발생하시면 365일 24시간',X0+32,y+58);
+  x.font=fnt(500,24); x.fillStyle=INK2; x.fillText('부당한 추가 요금은 200% 돌려 드립니다',X0+32,y+100);
+  x.textAlign='right'; x.fillStyle=INK; x.font=fnt(900,56,SERIF); x.fillText('1661-4214',X1-32,y+96); y+=bh;
   if(c.note){ y+=24; const ls=[]; String(c.note).split(/\n/).forEach(t=>wrapT(x,t,X1-X0-56,fnt(500,26)).forEach(s=>ls.push(s))); const h=66+ls.length*38;
     x.strokeStyle=INK; x.lineWidth=2; x.strokeRect(X0,y,X1-X0,h); x.textAlign='left'; x.font=fnt(700,22); x.fillStyle=MUTE; x.fillText('담당자가 전하는 말',X0+28,y+38); x.font=fnt(500,26); x.fillStyle=INK; ls.forEach((t,i)=>x.fillText(t,X0+28,y+80+i*38)); y+=h; }
-  y+=70; x.textAlign='center'; x.fillStyle=INK; x.font=fnt(500,27); x.fillText('위 분께서 나만의장례 후불제 상조에 가입하셨음을 확인합니다.',W/2,y);
-  y+=56; x.font=fnt(700,28); x.fillText(fmtKo(c.joined_on),W/2,y);
-  y+=84; x.font=fnt(700,44,SERIF); const cw=x.measureText('나만의장례').width; x.fillText('나만의장례',W/2,y);
+  y+=100;
+  x.textAlign='center'; x.fillStyle=INK; x.font=fnt(700,44,SERIF); const cw=x.measureText('나만의장례').width; x.fillText('나만의장례',W/2,y);
   if(SETTINGS.stamp&&STAMP.naturalWidth){ const sz=118, r=Math.min(sz/STAMP.naturalWidth,sz/STAMP.naturalHeight), sw=STAMP.naturalWidth*r, sh=STAMP.naturalHeight*r; x.globalAlpha=.92; x.drawImage(STAMP,W/2+cw/2+6,y-sh/2-14,sw,sh); x.globalAlpha=1; y+=26; }
-  else { x.font=fnt(500,24); x.fillStyle=MUTE; x.textAlign='left'; x.fillText('(인)',W/2+cw/2+18,y); x.textAlign='center'; }
-  y+=58; x.font=fnt(500,24); x.fillStyle=MUTE; x.textAlign='center'; x.fillText('담당  '+[c.owner_name,telFmt(c.owner_phone)].filter(Boolean).join('   '),W/2,y);
-  y+=46; x.fillStyle='#c9c9c4'; x.fillRect(X0,y,X1-X0,1.5); y+=44;
-  x.textAlign='center'; x.font=fnt(500,22); x.fillStyle=MUTE; x.fillText('www.myfuneral.co.kr · 카카오톡 @나만의장례 · 대표번호 1661-4214',W/2,y); y+=70;
+  y+=58; x.fillStyle='#c9c9c4'; x.fillRect(X0,y,X1-X0,1.5); y+=44;
+  x.textAlign='center'; x.font=fnt(500,22); x.fillStyle=MUTE; x.fillText('www.myfuneral.co.kr · 대표번호 1661-4214',W/2,y); y+=70;
   const H=Math.ceil(y), o=document.createElement('canvas'); o.width=W; o.height=H; const ox=o.getContext('2d'); ox.drawImage(cv,0,0);
   ox.strokeStyle=DARK; ox.lineWidth=6; ox.strokeRect(30,30,W-60,H-60); ox.lineWidth=1.5; ox.strokeRect(46,46,W-92,H-92); return o; }
 
