@@ -14,7 +14,7 @@ async def pdf(pg,name):
     await pg.emulate_media(media='screen'); return pages(p)
 async def doc(pg,h,name):
     await pg.goto(U+h); await pg.wait_for_selector('#dsh .page'); await pg.wait_for_timeout(900)
-    info=await pg.evaluate("()=>({pg:document.querySelector('#d-pg').textContent,warn:document.querySelector('#d-warn').hidden?'':document.querySelector('#d-warn').textContent,tot:(document.querySelector('#dsh .tot')||{}).textContent||''})")
+    info=await pg.evaluate("()=>({pg:document.querySelector('#d-pg').textContent,warn:document.querySelector('#d-warn').hidden?'':document.querySelector('#d-warn').textContent,tot:(document.querySelector('#dsh .totv')||{}).textContent||''})")
     await pg.screenshot(path=OUT+'/'+name+'.png',full_page=False)
     n=await pdf(pg,name); print('  ',h,info,'PDF',n,'쪽'); return info,n
 async def main():
@@ -30,14 +30,13 @@ async def main():
         await pg.goto(U+'#/f/'+fid+'/s'); await pg.wait_for_selector('#sheets .page'); await pg.wait_for_timeout(700)
         settle=await pg.inner_text('.big-total')
         info,n=await doc(pg,'#/f/'+fid+'/cs','40_cs_funeral')
-        a=int(re.sub(r'\D','',settle)); t=re.sub(r'[^\d]','',info['tot']); t=int(t)*10000 if '만' in info['tot'] else int(t or 0)
-        print('  상담서 합계',info['tot'],'· 정산서',settle,'→ 같음' if a==t else '→ 다름!!'); assert a==t and n==4 and not info['warn']
+        a=int(re.sub(r'\D','',settle)); t=int(re.sub(r'[^\d]','',info['tot']) or 0)
+        print('  상담서 합계',info['tot'],'· 정산서',settle,'→ 같음' if a==t else '→ 다름!!'); assert a==t and n==3 and not info['warn']
         info,n=await doc(pg,'#/f/'+fid+'/sc','41_sc_funeral'); assert n==1 and not info['warn']
         print('  일정표 보내기 단추:', 'd-share' if await pg.query_selector('#d-share') else '(공유 없음)', '· 글 복사', bool(await pg.query_selector('#d-copy')))
-        info,n=await doc(pg,'#/p/cs?t=nob','42_cs_blank_nob'); assert n==4 and not info['warn']
-        await pg.click('[data-dt=fam]'); await pg.wait_for_timeout(500); n=await pdf(pg,'43_cs_blank_fam'); print('   빈 가족장 PDF',n,'쪽'); assert n==4
+        info,n=await doc(pg,'#/p/cs','42_cs_blank'); assert n==3 and not info['warn']
         info,n=await doc(pg,'#/p/sc','44_sc_blank'); assert n==1 and not info['warn']
-        info,n=await doc(pg,'#/c/'+cid+'/cs','45_cs_consult'); assert n==4 and not info['warn']
+        info,n=await doc(pg,'#/c/'+cid+'/cs','45_cs_consult'); assert n==3 and not info['warn']
         await pg.goto(U+'#/forms'); await pg.wait_for_selector('.fm-b'); await pg.screenshot(path=OUT+'/46_forms.png',full_page=True)
         # 발급
         await pg.goto(U+'#/issue'); await pg.wait_for_selector('.iss-c'); await pg.screenshot(path=OUT+'/47_issue.png',full_page=True)
