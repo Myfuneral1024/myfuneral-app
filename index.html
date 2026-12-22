@@ -601,19 +601,18 @@ body.hasbar #toast{bottom:calc(var(--nav) + 92px + env(safe-area-inset-bottom,0p
 .cs .fs .lines i:last-child{border-bottom:0}
 .cs .fs .hp .ch th,.cs .fs .fx .ch th{background:#fff;border-bottom:.8pt solid var(--k);font-size:9pt;color:#444;height:7mm}
 /* 2쪽 상품 내역 */
-.cs .fs .cmp th,.cs .fs .cmp td{height:8.6mm}
-.cs .fs .cmp .pk th{height:10mm;font-size:10.6pt}
-.cs .fs .cmp .pk th:first-child{font-size:10pt}
-.cs .fs .cmp .pk th .pr{margin-left:3mm;font-size:11pt}
-.cs .fs .cmp .pk th.sel{background:var(--f);color:#fff}
-.cs .fs .cmp .pk th.sel .bx{border-color:#fff;background:var(--f)}.cs .fs .cmp .pk th.sel .bx svg{color:#fff}
+.cs .fs .cmp th,.cs .fs .cmp td{height:8.6mm;border-right:.5pt solid var(--hl)}
+.cs .fs .cmp tr>*:last-child{border-right:0}
+.cs .fs .cmp tbody th{text-align:center}
+.cs .fs .cmp .ch th{height:7.4mm;font-size:9.4pt;background:var(--lab);color:var(--k);font-weight:700;text-align:center;border-bottom:.8pt solid var(--k)}
+.cs .fs .cmp .ch th.p2,.cs .fs .cmp td.p2,.cs .fs .cmp .pk .p2{border-left:.8pt solid var(--k)}
 .cs .fs .cmp .bj th,.cs .fs .cmp .bj td{height:9mm;border-bottom:.8pt solid var(--k)}
-.cs .fs .cmp .ch th{height:6.6mm;font-size:8.4pt;color:#555;font-weight:500;background:#fff;border-bottom:.8pt solid var(--k)}
-.cs .fs .cmp .ch th.r{text-align:right}
-.cs .fs .cmp tbody th{text-align:left}
-.cs .fs .cmp tbody td.fc{border-left:.8pt solid var(--k)}
-.cs .fs .cmp .pk th:nth-child(3),.cs .fs .cmp .ch th:nth-child(4){border-left:.8pt solid var(--k)}
-.cs .fs .cmp thead th:nth-child(2){border-left:.5pt solid var(--hl)}
+.cs .fs .cmp .pk th,.cs .fs .cmp .pk td{height:11.4mm;font-size:11pt;font-weight:700;color:var(--k);background:#fff}
+.cs .fs .cmp .pk th:first-child{background:var(--lab);font-size:10pt}
+.cs .fs .cmp .pk .sel{background:var(--f)!important;color:#fff}
+.cs .fs .cmp .pk .sel .bx{border-color:#fff;background:var(--f)}.cs .fs .cmp .pk .sel .bx svg{color:#fff}
+.cs .fs .cmp .pk .bx{width:4.2mm;height:4.2mm;margin-right:2mm}
+.cs .fs .cmp .pk td.r{text-align:right}
 .cs .fs .cmp .z,.cs .fs .cmp .dash{color:#9a9a96}
 .cs .fs .cmp .req{font-size:9.6pt}
 .cs .fs .two{display:grid;grid-template-columns:1fr 1fr;gap:5mm}
@@ -667,7 +666,7 @@ body.hasbar #toast{bottom:calc(var(--nav) + 92px + env(safe-area-inset-bottom,0p
     last.set(el,el.value); },true);
 })();
 /* ══ 설정 ══ */
-const CFG={url:"https://dgdksxnklktiijlfxhqk.supabase.co",key:"sb_publishable_CsGe5WvYXHAybmkogJH0MA_SxVXTKrR",ver:"2026.12.22-0803"};
+const CFG={url:"https://dgdksxnklktiijlfxhqk.supabase.co",key:"sb_publishable_CsGe5WvYXHAybmkogJH0MA_SxVXTKrR",ver:"2026.12.22-1136"};
 const READY=!/^__/.test(CFG.url)&&!/^__/.test(CFG.key);
 const MAIL='@staff.myfuneral.co.kr';
 const $=(s,r)=>(r||document).querySelector(s), $$=(s,r)=>[...(r||document).querySelectorAll(s)];
@@ -1785,15 +1784,15 @@ const CSDOC=(()=>{ const {e,td,dp,tp}=DOCX;
 
   const ITEMS=[['장례지도사','1명',0,'1명 · 3일',0],['입관지도사','2명',0,'2명',0],['관','',-1,'',-1],['입관용품','약 50종',0,'약 50종',0],
     ['수의','면수의',15,'면수의',15],['입관 꽃장식','생화',20,'생화',20],['장의 차량','버스 또는 리무진 1대',40,'버스 또는 리무진 1대',40],
-    ['빈소 헌화',null,0,'30송이',5],['접객 도우미',null,0,'2명 · 20시간',24],['상복',null,0,'남 2벌 · 여 2벌',16]];
+    ['빈소 헌화',null,0,'30송이',5],['접객 도우미',null,0,'2명 · 20시간',24],['상복',null,0,'남 2세트 · 여 2벌',16]];
   function p2(D){ const t=P.kind?P.type:'', on=P.kind!=='', L=lines(D);
     const w=a=>a===-1?'<b class="req">필수</b>':a===0?'<span class="z">0원</span>':'<b>'+(a*10000).toLocaleString('ko-KR')+'</b>원';
     let r='<section class="page fs">'+HD+SEC('02','상품 내역')+
     '<table class="t cmp"><colgroup><col style="width:25mm"><col><col style="width:24mm"><col><col style="width:24mm"></colgroup><thead>'+
-    '<tr class="pk"><th>상품 선택</th><th colspan="2"'+(t==='nob'?' class="sel"':'')+'>'+B(t==='nob','무빈소장')+'<b class="pr">139만 원</b></th><th colspan="2"'+(t==='fam'?' class="sel"':'')+'>'+B(t==='fam','가족장')+'<b class="pr">199만 원</b></th></tr>'+
+    '<tr class="pk"><th>상품 선택</th><td'+(t==='nob'?' class="sel"':'')+'>'+B(t==='nob','무빈소장')+'</td><td class="r'+(t==='nob'?' sel':'')+'">139만 원</td><td class="p2'+(t==='fam'?' sel':'')+'">'+B(t==='fam','가족장')+'</td><td class="r'+(t==='fam'?' sel':'')+'">199만 원</td></tr>'+
     '<tr class="bj"><th>장법</th><td colspan="4">'+B(on&&P.bur==='cre','화장')+B(on&&P.bur==='bur','매장')+'</td></tr>'+
-    '<tr class="ch"><th>품목</th><th>구성</th><th class="r">미사용 공제</th><th>구성</th><th class="r">미사용 공제</th></tr></thead><tbody>'+
-    ITEMS.map(([n,a,aa,b,bb])=>'<tr><th>'+n+'</th>'+(a!==null?'<td>'+a+'</td><td class="r">'+w(aa)+'</td>':'<td colspan="2" class="c dash">—</td>')+'<td class="fc">'+b+'</td><td class="r">'+w(bb)+'</td></tr>').join('')+'</tbody></table>';
+    '<tr class="ch"><th>품목</th><th>구성</th><th>금액</th><th class="p2">구성</th><th>금액</th></tr></thead><tbody>'+
+    ITEMS.map(([n,a,aa,b,bb])=>'<tr><th>'+n+'</th>'+(a!==null?'<td>'+a+'</td><td class="r">'+w(aa)+'</td>':'<td colspan="2" class="c dash">—</td>')+'<td class="p2">'+b+'</td><td class="r">'+w(bb)+'</td></tr>').join('')+'</tbody></table>';
     const lst=A=>{ const a=A.concat(Array(6).fill(null)).slice(0,6); return '<table class="t un"><colgroup><col style="width:8mm"><col><col style="width:31mm"></colgroup>'+a.map((x,i)=>'<tr><td class="c n">'+(i+1)+'</td>'+td(x?x[0]:'')+'<td class="r">'+G(x?fsW(x[1]):'',20)+U('원')+'</td></tr>').join('')+'</table>'; };
     r+='<div class="two"><div>'+SUB('미사용 내역')+lst(L.un)+'</div><div>'+SUB('추가 내역')+lst(L.ad)+'</div></div>';
     const pr=P.nocost||!t?0:(t==='fam'?199:139)*10000, un=L.un.reduce((s,x)=>s+x[1],0), ad=L.ad.reduce((s,x)=>s+x[1],0);
