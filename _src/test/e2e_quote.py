@@ -53,10 +53,10 @@ async def main():
             await g.fill('[data-m=food]', '800000'); await g.press('[data-m=food]', 'Tab'); assert await T() == f'{3390000+800000:,}원'
             await pages('none'); await g.screenshot(path=f'{OUT}/q_none.png', full_page=True)
             assert await g.evaluate("document.documentElement.scrollWidth-innerWidth") <= 0
-            # 공개 요금 + 제물 등급 (대동병원 : 5호실 60만 · 중 등급 700,000 + 상식 3회)
+            # 공개 요금 + 제물 등급 (대동병원 : 6호실 65만 · 중 등급 700,000 + 상식 3회)
             await g.click('#q-h'); await g.fill('#qh-q', '대동병원'); await g.click('.q-hl')
-            assert await T() == f'{1990000+1100000+200000+300000+300000+700000+90000:,}원', await T()
-            await g.click('[data-g=grade][data-v="상"]'); assert await T() == f'{4680000+200000:,}원', await T()
+            assert await T() == f'{1990000+1300000+300000+250000+200000+700000+90000:,}원', await T()
+            await g.click('[data-g=grade][data-v="상"]'); assert await T() == f'{4830000+200000:,}원', await T()
             await pages('open2'); await g.screenshot(path=f'{OUT}/q_open2.png', full_page=True)
             await g.click('#q-h'); await g.fill('#qh-q', '해운대백'); await g.click('.q-hl'); print('해운대백', await T())
             await g.click('#q-h'); await g.fill('#qh-q', '동래봉생'); await g.click('.q-hl'); assert await T() == '5,767,000원', await T()
