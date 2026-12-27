@@ -44,31 +44,31 @@ async def main():
             await g.fill('#qh-q', '동래봉생'); await g.click('.q-hl'); assert await T() == '5,767,000원'
             # 공개 요금만 있는 곳(제물 84만 : 초제 15 + 성복제 30 + 발인제 30 + 상식 3회) · 요금 없는 곳
             await g.click('#q-h'); await g.fill('#qh-q', '합천고려'); await g.click('.q-hl')
-            assert await T() == f'{1990000+1400000+160000+250000+840000:,}원', await T()
+            assert await T() == f'{1990000+1400000+160000+250000+840000+811800:,}원', await T()
             await pages('open'); await g.screenshot(path=f'{OUT}/q_open.png', full_page=True)
             await g.click('#q-h'); await g.wait_for_timeout(300); await g.click('[data-k=sido][data-v="부산"]'); await g.screenshot(path=f'{OUT}/q_halls.png'); await g.fill('#qh-q', '동산병원'); await g.click('.q-hl')
             await g.click('#q-img'); assert await g.query_selector('.qt') is None
             for k, v in dict(room=500000, rest=100000, ipgwan=200000).items(): await g.fill(f'[data-f={k}]', str(v)); await g.press(f'[data-f={k}]', 'Tab')
-            assert await T() == f'{1990000+1000000+200000+200000+850000:,}원', await T()
+            assert await T() == f'{1990000+1000000+200000+200000+850000+510000:,}원', await T()
             await g.fill('[data-m=food]', '800000'); await g.press('[data-m=food]', 'Tab'); assert await T() == f'{4240000+800000:,}원'
             await pages('none'); await g.screenshot(path=f'{OUT}/q_none.png', full_page=True)
             assert await g.evaluate("document.documentElement.scrollWidth-innerWidth") <= 0
             # 공개 요금 + 제물 품목 체크 (대동병원 : 6호실 65만 · 중간 등급 기본상 30 + 성복제 30 + 발인제 40 + 상식 3회)
             await g.click('#q-h'); await g.fill('#qh-q', '대동병원'); await g.click('.q-hl')
-            assert await T() == f'{1990000+1300000+300000+250000+200000+1000000+90000:,}원', await T()
+            assert await T() == f'{1990000+1300000+300000+250000+200000+1000000+90000+974500:,}원', await T()
             rl = lambda a, b: g.locator('.q-rl', has_text=a).filter(has_text=b).locator('input')
-            await rl('발인제', '上').check(); assert await T() == f'{5130000+500000:,}원', await T()
-            await rl('발인제', '中').uncheck(); assert await T() == f'{5130000+100000:,}원', await T()
-            await g.click('[data-rs][data-v="1"]'); assert await T() == f'{5230000+30000:,}원', await T()
-            await g.click('[data-od] summary'); await rl('산신제', '포장').check(); assert await T() == f'{5260000+100000:,}원', await T()
+            await rl('발인제', '上').check(); assert await T() == f'{6104500+500000:,}원', await T()
+            await rl('발인제', '中').uncheck(); assert await T() == f'{6104500+100000:,}원', await T()
+            await g.click('[data-rs][data-v="1"]'); assert await T() == f'{6204500+30000:,}원', await T()
+            await g.click('[data-od] summary'); await rl('산신제', '포장').check(); assert await T() == f'{6234500+100000:,}원', await T()
             assert await g.evaluate("document.querySelector('[data-od]').open")
             await pages('open2'); await g.screenshot(path=f'{OUT}/q_open2.png', full_page=True)
             await g.click('#q-h'); await g.fill('#qh-q', '해운대백'); await g.click('.q-hl'); print('해운대백', await T())
             await g.click('#q-h'); await g.fill('#qh-q', '동래봉생'); await g.click('.q-hl'); assert await T() == '5,767,000원', await T()
             # 품목 수량 직접 입력 (해운대백병원 : 밥 1,200원 × 50)
             await g.click('#q-h'); await g.fill('#qh-q', '해운대백'); await g.click('.q-hl'); a = int((await T()).replace(',', '')[:-1])
-            await g.click('[data-it=food]'); await g.fill('.sheet [data-o="0"]', '50'); assert await g.inner_text('#q-is') == '60,000원'; await g.click('.sheet [data-ok]')
-            assert await T() == f'{a+60000:,}원', await T(); await g.click('#q-h'); await g.fill('#qh-q', '동래봉생'); await g.click('.q-hl')
+            await g.click('[data-it=food]'); await g.click('.sheet [data-clear]'); await g.fill('.sheet [data-o="0"]', '50'); assert await g.inner_text('#q-is') == '60,000원'; await g.click('.sheet [data-ok]')
+            assert await T() == f'{a-715000+60000:,}원', await T(); await g.click('#q-h'); await g.fill('#qh-q', '동래봉생'); await g.click('.q-hl')
             # 품목 선택 : 소주 10 + 맥주 10 = 53,000 / 생수 5 → 합계 바뀜
             await g.click('[data-it=liquor]')
             for i in (0, 1):

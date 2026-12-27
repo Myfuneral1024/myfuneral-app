@@ -2151,7 +2151,27 @@ function rlDef(h){ const o={}, ok=h.rl?h.rl.map((x,i)=>({i,k:rlKey(x[0]),d:x[1],
   RLG.forEach((r,g)=>{ if(done[g]) return; const f=ok.filter(x=>r.test(x.k)), one=f.filter(x=>!rlMul(x.n)), a=(one.length?one:f).sort((p,q)=>p.d-q.d); if(!a.length) return; const x=a[(a.length-1)>>1], c=RLG.map((q,i)=>!done[i]&&q.test(x.k)); c.forEach((v,i)=>{ if(v) done[i]=1; }); o[x.i]=rlMul(x.n)?c.filter(Boolean).length:1; });
   const i=h.rl.findIndex(x=>rlSang(x[0])); if(i>=0) o[i]=3; return o; }
 function qNew(id){ const h=qHall(id||HALLS[0].id), by=[...h.rooms].sort((a,b)=>a.d-b.d), md=by[Math.floor((by.length-1)/2)];   /* 기본 호실 : room0, 없으면 중간 요금 (늘 최저가로 안내하지 않기 · 사용자 2026-12-27) */
-  return {h:h.id,room:h.room0||md.n,days:2,prod:'fam',guests:h.std?h.std.guests:50,grade:!h.rite||h.rite['중']!=null?'중':Object.keys(h.rite)[0],sang:3,disc:h.sale||0,sup:false,cp:false,m:{},n:{food:{},drink:{},liquor:{},shop:{},rl:rlDef(h)}}; }
+  return {h:h.id,room:h.room0||md.n,days:2,prod:'fam',guests:h.std?h.std.guests:50,grade:!h.rite||h.rite['중']!=null?'중':Object.keys(h.rite)[0],sang:3,disc:h.sale||0,sup:false,cp:false,lv:'md',m:{},n:{food:{},drink:{},liquor:{},shop:{},rl:rlDef(h)}}; }
+/* 인원 기준 예상 주문 : 그 장례식장 공개 단가에서 기본 상차림을 골라 수량을 잡는다. 50명에 한 벌 */
+const QA={
+ food:[['밥',/밥|정식/,/김밥|볶음밥|비빔밥|국밥|덮밥|주먹밥/],['국',/국|탕|육개장/,/국수|국내|국산|탕수|국물|떡국|만두/],['김치',/김치/,/전|찌개|볶음|찜|만두/],['수육',/수육|편육/,/탕수/],['전',/전(\s|\(|,|$)|전류|모듬전|부침/,/전복|젓|전어|주전|반찬 ?전/]],
+ side:/새우젓|쌈장|마늘|고추|양념|소스|초장|간장|상추|쌈|떡|과일|샐러드|안주|라면|김밥|죽|도시락|컵|접시|수저|젓가락|용기|세트|상차림|제사|상식|한상|기본|추가|밥|국|탕|김치|수육|편육|전(\s|\(|,|$)/,
+ drink:[['생수',/생수|물\b|삼다수|아이시스/,/식혜|수정과/,.4],['탄산',/콜라|사이다|캔음료|음료/,/제로|이온|박스 ?외/,.7]],
+ liquor:[['소주',/소주/,/컵|잔|하이볼|오크|화요|담금/,.2],['맥주',/맥주/,/컵|잔|무알콜|안주/,.2]],
+ shop:[['종이컵',/종이컵/,/소주|대접|국/],['소주컵',/소주컵|소주잔/,null],['접시',/접시/,/수저|세트/],['공기',/공기|국그릇|밥그릇|대접|용기/,/공기밥/],['젓가락',/젓가락|수저/,/통|집/],['숟가락',/숟가락|스푼/,/통/],['상보',/상보|식탁보|테이블보|비닐/,/봉투|장갑|팩/],['물티슈',/물티슈/,null]]};
+function qaN(nm){ const m=/(\d+)\s*(인분|인\b|명)/.exec(nm); return m?+m[1]:0; }
+function qaMid(a){ return a.length?a.sort((x,y)=>x.c-y.c)[Math.floor((a.length-1)/2)]:null; }
+function qAuto(h,k,g,lv){ const L=h[k]; if(!L||!L.length||!g) return null; const n={}, set=Math.max(1,Math.round(g/50)), used={}; lv=k==='food'&&lv||'md'; if(lv!=='md'&&!qAuto(h,k,g,'md')) return null;
+  const pick=(re,ex,qf)=>{ const c=[]; L.forEach((x,i)=>{ if(used[i]||!x[1]||!re.test(x[0])||(ex&&ex.test(x[0]))) return; const q=qf(x); c.push({i,q,c:q*x[1]}); }); const m=qaMid(c); if(m){ n[m.i]=m.q; used[m.i]=1; } return m; };
+  if(k==='food'){ let ok=0; QA.food.forEach(([nm,re,ex])=>{ if(lv==='lo'&&(nm==='수육'||nm==='전')) return; if(pick(re,ex,x=>{ const s=qaN(x[0]); return s?Math.ceil(g/s):x[1]<20000&&/인분|인\)/.test(x[0])?g:set; })) ok++; });
+    if(ok<(lv==='lo'?2:3)) return null; const ns=lv==='lo'?2:lv==='hi'?4:3;
+    if(lv==='hi') pick(/떡|과일|샐러드/,/떡국|떡볶이|떡갈비/,x=>set);
+    const c=[]; L.forEach((x,i)=>{ if(!used[i]&&x[1]>=20000&&x[1]<=150000&&!QA.side.test(x[0])&&!qaN(x[0])) c.push({i,c:x[1]}); }); c.sort((a,b)=>a.c-b.c);
+    const s=Math.max(0,Math.floor((c.length-ns)/2)); c.slice(s,s+ns).forEach(x=>{ n[x.i]=set; }); }
+  else if(k==='shop'){ let ok=0; QA.shop.forEach(([,re,ex])=>{ if(pick(re,ex,x=>set*3)) ok++; }); if(ok<3) return null; }
+  else { let ok=0; QA[k].forEach(([,re,ex,r])=>{ if(pick(re,ex,x=>{ const u=Math.ceil(g*r); const b=/(\d+)\s*(개입|입|캔|병|개)\b/.exec(x[0]); const bx=x[1]>=6000?(b&&+b[1]>1?+b[1]:20):1; return Math.max(1,Math.ceil(u/bx)); })) ok++; }); if(!ok) return null; }
+  const v=Object.keys(n).reduce((t,i)=>t+L[i][1]*n[i],0), per=v/Math.max(g,50), R={food:[5000,32000],drink:[400,2600],liquor:[300,2000],shop:[1000,5000]}[k];
+  return lv==='md'&&(per<R[0]||per>R[1])?null:{n,v}; }   /* 1인당 금액이 터무니없으면(단위가 다른 곳) 예상하지 않음 */
 function qCalc(s){ const h=qHall(s.h), fam=s.prod==='fam', rm=h.rooms.find(x=>x.n===s.room)||h.rooms[0], o={h,fam,rm,L:[],D:[],cat:{},src:{}};
   o.full=fam?rm.d*s.days:0; o.disc=fam?s.disc:0; o.off=Math.round(o.full*o.disc/100); o.dt=o.disc===100?'무료':o.disc+'% 할인';
   if(fam) o.L.push(['빈소 사용료',o.full-o.off]);
@@ -2159,7 +2179,7 @@ function qCalc(s){ const h=qHall(s.h), fam=s.prod==='fam', rm=h.rooms.find(x=>x.
   QCAT.forEach(([k,l])=>{ const q=s.n[k], ks=Object.keys(q).filter(i=>q[i]>0); let v;
     if(ks.length){ v=ks.reduce((t,i)=>t+h[k][i][1]*q[i],0); o.src[k]='품목 '+ks.length+'개'; }
     else if(s.m[k]!=null){ v=s.m[k]; o.src[k]='직접 입력'; }
-    else if(!h.std){ v=0; o.src[k]='금액 입력'; }
+    else if(!h.std){ const a=fam?qAuto(h,k,s.guests,s.lv):null; v=a?a.v:0; o.src[k]=a?'인원 기준 예상':'금액 입력'; if(a&&k==='food') o.lv=1; }
     else { v=k==='shop'?h.std.shop:Math.ceil(h.std[k]*s.guests/h.std.guests/1000)*1000; o.src[k]=k==='shop'?'기본 금액':'인원 기준 예상'; }
     o.cat[k]=v; if(fam&&v) o.L.push([l,v]); });
   o.rl=h.rl?Object.keys(s.n.rl).filter(i=>s.n.rl[i]>0):[]; o.rite=!fam?0:h.rl?o.rl.reduce((t,i)=>t+h.rl[i][1]*s.n.rl[i],0):h.rite?(h.rite[s.grade]||0)+h.sang*s.sang:s.m.rite!=null?s.m.rite:+(h.f||{}).rite||0; if(o.rite) o.L.push(['제물비용',o.rite]);
@@ -2190,6 +2210,7 @@ function qPages(o){ const w=(a,b)=>'<div class="w"><span>'+esc(a)+'</span><b>'+e
 /* 금액표 글꼴 (Pretendard) — 이 화면에서만 받음. 못 받으면 Noto Sans KR */
 function qFont(){ return QFONT||(QFONT=new Promise(res=>{ const l=document.createElement('link'); l.rel='stylesheet'; l.href='https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.css'; l.onload=()=>res(); l.onerror=()=>{ QFONT=null; res(); }; setTimeout(res,6000); document.head.appendChild(l); })); }
 function qItems(k,l,redraw){ const h=HALLS.find(x=>x.id===QS.h), n=Object.assign({},QS.n[k]);
+  if(!Object.keys(n).some(i=>n[i]>0)&&QS.m[k]==null&&!h.std){ const a=qAuto(h,k,QS.guests,QS.lv); if(a) Object.assign(n,a.n); }   /* 고른 품목이 없으면 인원 기준 예상 수량을 미리 채워 보여 줌 */
   sheet('<h2>'+l+' 품목 선택</h2>'+(h.item?'<p class="note">보건복지부 공개 단가 · '+esc(fmtDot(h.item))+' 기준</p>':'')+'<div>'+h[k].map((x,i)=>'<div class="q-i"><span>'+esc(x[0])+'<small>'+won(x[1])+'</small></span><span class="stp" style="padding:0"><span class="ctl"><button type="button" data-i="'+i+'" data-v="-1" aria-label="'+esc(x[0])+' 줄이기">−</button><input class="q-n" inputmode="numeric" data-o="'+i+'" aria-label="'+esc(x[0])+' 수량" value="'+(n[i]||0)+'"><button type="button" data-i="'+i+'" data-v="1" aria-label="'+esc(x[0])+' 늘리기">+</button></span></span></div>').join('')+'</div><div class="q-f"><div class="q-line"><span>합계</span><b id="q-is"></b></div><div class="grid2"><button type="button" class="btn btn-l" data-clear>전체 삭제</button><button type="button" class="btn btn-p" data-ok>적용</button></div></div>',(el,close)=>{
     const s=()=>{ el.querySelector('#q-is').textContent=won(Object.keys(n).reduce((t,i)=>t+h[k][i][1]*n[i],0)); }; s();
     $$('[data-o]',el).forEach(x=>{ x.onfocus=()=>x.select(); x.oninput=()=>{ n[x.dataset.o]=Math.min(999,+digits(x.value)||0); s(); }; });
@@ -2228,7 +2249,7 @@ on(/^\/q$/,async()=>{
       '<button type="button" class="btn btn-p btn-lg" id="q-img">금액표 이미지 만들기</button><button type="button" class="btn btn-l" id="q-copy">카카오톡 글 복사</button></section></div>');
     $('#bar').innerHTML='<div class="t"><span>상조 '+won(o.sang)+' + 장례식장 '+won(o.hall)+'</span><b>'+won(o.T)+'</b></div>';
     $('#view').style.animation='none';
-    $('#q-h').onclick=()=>qHalls(id=>{ if(id===QS.h) return; const p=QS; QS=qNew(id); ['prod','days','guests','sang','sup','cp'].forEach(k=>{ QS[k]=p[k]; }); if(p.grade==='x') QS.grade='x'; draw(); window.scrollTo(0,0); });
+    $('#q-h').onclick=()=>qHalls(id=>{ if(id===QS.h) return; const p=QS; QS=qNew(id); ['prod','days','guests','sang','sup','cp','lv'].forEach(k=>{ QS[k]=p[k]; }); if(p.grade==='x') QS.grade='x'; draw(); window.scrollTo(0,0); });
     const again=s=>{ draw(); const f=$(s); if(f) f.focus({preventScroll:true}); };
     $$('[data-r]').forEach(b=>b.onchange=()=>{ QS.room=b.dataset.r; again('[data-r="'+b.dataset.r+'"]'); });
     $$('[data-dc]').forEach(b=>b.onchange=()=>{ QS.disc=+b.dataset.dc; again('[data-dc="'+b.dataset.dc+'"]'); });
