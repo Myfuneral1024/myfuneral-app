@@ -840,6 +840,7 @@ const IC={
   phone:'<path d="M6.5 3.5h3l1.5 4-2 1.3a11 11 0 0 0 6.2 6.2l1.3-2 4 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.5 5.7a2 2 0 0 1 2-2.2z"/>',
   menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
   chev:'<path d="m7 10 5 5 5-5"/>',
+  trash:'<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 11v5M14 11v5"/>',
   user:'<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.8 3.6-6 7-6s6.2 2.2 7 6"/>',
   out:'<path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10"/>',
   pin:'<path d="M12 21s-6-5.6-6-10.5a6 6 0 0 1 12 0C18 15.4 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.2"/>'
@@ -1137,7 +1138,7 @@ on(/^\/c\/(\d+)$/,async(m,q)=>{
     '<div class="grid2"><button class="btn btn-l" id="b-img">이미지 저장</button><button class="btn btn-l" id="b-copy">안내 글 복사</button></div></div>'+
     '<p class="note">「문자 · 카카오톡 전송」 → 메시지나 카카오톡 선택 → 증서 이미지와 안내 글 함께 전송 · 카카오톡에서 글이 빠지면 붙여 넣으세요 (미리 복사됨)</p></section>'+
     '<section class="sec"><div class="row" style="justify-content:space-between"><h2 class="sec-h">장지 상담</h2><a class="btn btn-l" href="#/g/new?c='+c.id+'">'+ico('plus',18)+'장지 상담 작성</a></div><div id="c-gr"><p class="note">모실 곳(봉안당 · 수목장 · 자연장 · 묘지 · 해양장)도 상담했다면 장지 상담에 기록하세요</p></div></section>'+
-    '<section class="sec"><h2 class="sec-h">기록</h2><ul class="log" id="lg"><li>불러오는 중…</li></ul></section></div>');
+    '<section class="sec"><h2 class="sec-h">기록</h2><ul class="log" id="lg"><li>불러오는 중…</li></ul></section>'+delBtn('가입증서 삭제')+'</div>');
   rpc('mf_grave_list',{p_q:'',p_status:'',p_limit:20,p_consult:c.id}).then(r=>{ if(r.length&&$('#c-gr')) $('#c-gr').innerHTML='<div class="list">'+r.map(gRow).join('')+'</div>'; }).catch(()=>{});
   let blob=null; const cv=await drawCert(c); const pv=$('#cv'); pv.width=cv.width; pv.height=cv.height; pv.getContext('2d').drawImage(cv,0,0);
   const getBlob=()=>blob?Promise.resolve(blob):new Promise(r=>cv.toBlob(b=>{ blob=b; r(b); },'image/png'));
@@ -1147,6 +1148,8 @@ on(/^\/c\/(\d+)$/,async(m,q)=>{
   if($('#b-sms')) $('#b-sms').onclick=()=>{ location.href='sms:'+digits(c.client_phone)+(IS_IOS?'&':'?')+'body='+encodeURIComponent(txt); };
   $('#b-img').onclick=()=>getBlob().then(b=>{ saveFile(fname,b); toast('가입증서 이미지 저장 완료'); });
   $('#b-copy').onclick=()=>copyText(txt,'안내 글 복사 완료');
+  delBind({title:'가입증서 삭제',name:c.client_name+' 님 · '+c.cert_no,fn:'mf_consult_delete',args:{p_id:c.id},to:'/c',
+    body:'상담 내용과 가입증서가 함께 삭제됩니다.'+(D.some(x=>x.kind==='cp'&&x.code)?' 이 증서에 쓴 할인권은 남습니다.':'')+(c.funeral_id?' 연결된 장례 기록은 남습니다.':'')});
   showLog('consult:'+c.id);
 });
 /* ══ 장지 상담 (2026-12-09 · 사전 상담 하위 메뉴) : 내역 #/g · 작성 #/g/new(?c=사전 상담) · 상세 #/g/:id · 수정 #/g/:id/edit ══ */
@@ -1250,6 +1253,12 @@ on(/^\/g\/(\d+)$/,async m=>{
   $('#g-copy').onclick=()=>copyText(graveText(g),'안내 글 복사 완료');
   showLog('grave:'+g.id);
 });
+/* 삭제 (2026-12-27 시안 A) : 본사만 · 상세 화면 맨 아래 · 되돌릴 수 없음 */
+const delBtn=t=>ME&&ME.role==='admin'?'<button class="btn btn-w" type="button" id="b-del" style="width:100%">'+ico('trash',20)+esc(t)+'</button>':'';
+function delBind(o){ const b=$('#b-del'); if(!b) return;   /* o: {title, name, body, fn, args, to, stop: 삭제할 수 없는 까닭} */
+  b.onclick=()=>o.stop?toast(o.stop):sheet('<h2>'+esc(o.title)+'</h2><p><b>'+esc(o.name)+'</b></p><p class="muted">'+esc(o.body)+'</p><p style="color:var(--warn);font-weight:700">되돌릴 수 없음</p><div class="grid2"><button type="button" class="btn btn-l" data-x>취소</button><button type="button" class="btn btn-w" data-ok>삭제</button></div>',(el,close)=>{
+    $('[data-x]',el).onclick=close; const k=$('[data-ok]',el);
+    k.onclick=async()=>{ k.disabled=true; try{ await rpc(o.fn,o.args); close(); toast(o.title+' 완료'); history.replaceState(null,'','#'+o.to); route(); }catch(e){ k.disabled=false; fail(e); } }; }); }
 async function showLog(target){ try{ const r=await rpc('mf_log_list',{p_target:target}); const ul=$('#lg'); if(!ul) return;
   ul.innerHTML=r.length?r.map(l=>'<li><time>'+esc(whenFull(l.at))+'</time><span>'+esc(l.name)+' · '+esc(l.action)+'</span></li>').join(''):'<li>기록 없음</li>'; }catch(e){} }
 function saveFile(name,blob){ try{ const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),5000); }catch(e){ toast('저장 실패'); } }
@@ -1511,9 +1520,11 @@ on(/^\/f\/(\d+)$/,async m=>{
     '<section class="sec"><h2 class="sec-h">비용</h2>'+(L.length?'<table class="tbl fx"><colgroup><col class="g"><col><col class="v"></colgroup><thead><tr><th>구분</th><th>내용</th><th style="text-align:right">금액</th></tr></thead><tbody>'+L.map(l=>'<tr'+(l.v<0?' class="minus"':'')+'><td class="nw">'+esc(l.g)+'</td><td>'+nwj(l.t)+(l.s?'<small>'+nwj(l.s)+'</small>':'')+'</td><td class="v">'+(l.req?'필수':esc(sgn(l.v)))+'</td></tr>').join('')+'</tbody><tfoot><tr><td colspan="2">합계</td><td class="v">'+esc(sgn(tot))+'</td></tr></tfoot></table>':'<p class="note">입력된 비용 없음</p>')+
     '<p class="note">'+esc([d.pay,d.paid?'결제 완료':'결제 대기'].filter(Boolean).join(' · '))+'</p>'+(d.type?'<div class="grid2"><a class="btn btn-p" href="#/f/'+f.id+'/s">정산서 발행 · 전송</a><button class="btn btn-l" id="b-cost">비용 글 복사</button></div>':'<button class="btn btn-l" id="b-cost">비용 글 복사</button>')+'</section>'+
     (d.memo?'<section class="sec"><h2 class="sec-h">메모</h2><p style="white-space:pre-wrap">'+esc(d.memo)+'</p></section>':'')+
-    '<section class="sec"><h2 class="sec-h">기록</h2><ul class="log" id="lg"><li>불러오는 중…</li></ul></section></div>');
+    '<section class="sec"><h2 class="sec-h">기록</h2><ul class="log" id="lg"><li>불러오는 중…</li></ul></section>'+delBtn('장례 기록 삭제')+'</div>');
   $('#b-sch').onclick=()=>copyText(schText(f),'일정 글 복사 완료');
   $('#b-cost').onclick=()=>{ const o=['[나만의장례] 故 '+(f.deceased_name||'')+' 님 장례 비용']; L.forEach(l=>o.push('· '+l.g+' '+l.t+' — '+(l.req?'필수':sgn(l.v)))); o.push('합계 '+sgn(tot),'','부당한 추가 요금은 200% 돌려 드립니다.','장례식장 시설 · 음식 · 화장장 · 장지 비용은 사용하신 만큼 별도입니다.','나만의장례 24시간 1661-4214'); copyText(o.join('\n'),'비용 글 복사 완료'); };
+  delBind({title:'장례 기록 삭제',name:'故 '+(f.deceased_name||'(이름 전)')+' · '+f.case_no,fn:'mf_funeral_delete',args:{p_id:f.id},to:f.status==='settled'?'/f?s=settled':'/f?s=live',
+    body:'장례 기록 · 일정 · 정산서가 함께 삭제됩니다.'+(f.cert_no?' 연결된 가입증서는 「가입 중」으로 돌아갑니다.':'')+((d.discounts||[]).some(x=>x.kind==='cp'&&x.code)?' 사용한 할인권은 「등록」으로 돌아갑니다.':'')});
   showLog('funeral:'+f.id);
 });
 
@@ -2006,7 +2017,9 @@ on(/^\/k\/v\/(MF-[0-9]{6}-[A-Z0-9]{4})$/,async(m,q)=>{ frame({title:'할인권',
     '<section class="sec"><h2 class="sec-h">할인권 이미지</h2><div class="pv"><canvas id="kcv" width="1080" height="900" role="img" aria-label="할인권"></canvas></div>'+
     '<div class="stack" style="gap:8px">'+(CAN_SHARE?'<button class="btn btn-p btn-lg" id="k-share">문자 · 카카오톡 전송 (할인권 + 안내 글)</button>':'')+
     '<div class="grid2"><button class="btn btn-l" id="k-img">이미지 저장</button><button class="btn btn-l" id="k-copy">안내 글 복사</button></div></div>'+
-    '<p class="note">안내 글에 카카오톡 채널 친구 추가 주소 포함 · 장례 때 채널 친구 여부 확인</p></section></div>');
+    '<p class="note">안내 글에 카카오톡 채널 친구 추가 주소 포함 · 장례 때 채널 친구 여부 확인</p></section>'+delBtn('할인권 삭제')+'</div>');
+  delBind({title:'할인권 삭제',name:r.code+(r.client_name?' · '+r.client_name:''),fn:'mf_coupon_delete',args:{p_code:r.code},to:'/k',
+    stop:r.status==='used'?'장례에 사용된 할인권 · 장례 기록에서 먼저 빼세요':'',body:(r.cert_no?'가입증서에서도 이 할인이 빠지고 총 금액이 바뀝니다.':'할인권 기록이 삭제됩니다.')+(r.status==='void'?' 무효 기록도 사라져 이 번호를 다시 등록할 수 있습니다.':'')});
   const cv=await drawCoupon(r), pv=$('#kcv'); if(!pv) return; pv.width=cv.width; pv.height=cv.height; pv.getContext('2d').drawImage(cv,0,0);
   const fname='나만의장례_할인권_'+r.code+'.png', getBlob=()=>new Promise(res=>cv.toBlob(res,'image/png'));
   $('#k-img').onclick=()=>getBlob().then(b=>{ saveFile(fname,b); toast('할인권 이미지 저장 완료'); });

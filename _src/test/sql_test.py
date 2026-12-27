@@ -113,6 +113,28 @@ pw=call(boss,'mf_staff_reset_pw',m1); assert len(pw)==8; w=call(m1,'mf_whoami');
 call(m1,'mf_change_pw','short', expect_err='8자'); call(m1,'mf_change_pw','newpass123'); assert not call(m1,'mf_whoami')['must_change_pw']; ok('비밀번호 바꿈')
 call(h1,'mf_staff_reset_pw',l2, expect_err='초기화 불가'); call(l1,'mf_staff_reset_pw',m1, expect_err='초기화 불가'); assert len(call(h1,'mf_staff_reset_pw',m1))==8; ok('본부장은 자기 본부만 초기화 · 선임팀장은 못 함')
 lg=call(m1,'mf_log_list','funeral:'+str(fu['id'])); assert len(lg)>=2; ok('누가 언제 기록 %d줄'%len(lg))
+# 삭제 (2026-12-27 본사만)
+cpn=lambda k:[{'kind':'sup','name':'수급자 · 국가유공자','amount':200000},{'kind':'cp','name':'사전 상담 감사 할인권','amount':100000,'code':k}]
+def one(q,*a): cur.execute(q,a); return cur.fetchone()
+dc=call(boss,'mf_consult_save',{'client_name':'삭제시험','client_phone':'010-0000-0001','product':'nob','burial':'cre','consent':True,'discounts':cpn('MF-261126-DDDD')})
+dg=call(boss,'mf_grave_save',{'consult_id':dc['id'],'client_name':'삭제시험','client_phone':'010-0000-0001','kind':'und','consent':True})
+df=call(boss,'mf_funeral_save',{'consult_id':dc['id'],'deceased_name':'삭제고인','chief_name':'삭제상주','status':'settled','data':{'discounts':cpn('MF-261126-DDDD')}})
+for u in (h1,l1,m1):
+    call(u,'mf_funeral_delete',df['id'], expect_err='본사만'); call(u,'mf_consult_delete',dc['id'], expect_err='본사만'); call(u,'mf_coupon_delete','MF-261126-DDDD', expect_err='본사만')
+ok('본부장 · 선임팀장 · 팀장은 삭제 못 함')
+call(boss,'mf_coupon_delete','MF-261126-DDDD', expect_err='먼저 빼세요'); ok('장례에 쓴 할인권은 바로 삭제 못 함')
+n0=one("select (select count(*) from public.mf_funeral),(select count(*) from public.mf_consult),(select count(*) from public.mf_coupon),(select count(*) from public.mf_grave)")
+call(boss,'mf_funeral_delete',df['id']); call(boss,'mf_funeral_get',df['id'], expect_err='장례 기록 없음'); call(boss,'mf_funeral_delete',df['id'], expect_err='장례 기록 없음')
+assert one("select status,funeral_id from public.mf_consult where id=%s",dc['id'])==('active',None)
+assert one("select status,funeral_id,used_by,used_at,consult_id from public.mf_coupon where code='MF-261126-DDDD'")==('registered',None,None,None,dc['id']); ok('정산 완료 장례 삭제 → 증서 「가입 중」 · 할인권 「등록」')
+assert one("select count(*) from public.mf_log where target=%s and detail ? 'deceased'",'funeral:'+str(df['id']))[0]==0 and one("select count(*) from public.mf_log where target=%s and action='장례 삭제'",'funeral:'+str(df['id']))[0]==1; ok('삭제 기록은 남고 성함은 지워짐')
+call(boss,'mf_coupon_delete','mf-261126-dddd'); assert [x['kind'] for x in call(boss,'mf_consult_get',dc['id'])['discounts']]==['sup'] and call(boss,'mf_coupon_get','MF-261126-DDDD')['found'] is False; ok('할인권 삭제 → 증서 할인 줄도 빠짐')
+df=call(boss,'mf_funeral_save',{'consult_id':dc['id'],'deceased_name':'삭제고인','chief_name':'삭제상주','status':'open','data':{}})
+call(boss,'mf_consult_delete',dc['id']); call(boss,'mf_consult_get',dc['id'], expect_err='상담 기록 없음')
+assert one("select consult_id from public.mf_funeral where id=%s",df['id'])==(None,) and one("select consult_id from public.mf_grave where id=%s",dg['id'])==(None,); ok('증서 삭제 → 장례 · 장지 상담은 남음')
+call(boss,'mf_funeral_delete',df['id'])
+n1=one("select (select count(*) from public.mf_funeral),(select count(*) from public.mf_consult),(select count(*) from public.mf_coupon),(select count(*) from public.mf_grave)")
+assert n1==(n0[0]-1,n0[1]-1,n0[2]-1,n0[3]),(n0,n1); ok('다른 기록 건수는 그대로')
 # 표 직접 읽기 · 아무나 부르기 막힘
 c2=cx.cursor()
 for sql,role in [("select * from public.mf_consult",'authenticated'),("select * from public.mf_grave",'authenticated'),("select public.mf_org()",'anon'),("select public.mf__me()",'authenticated'),("select public.mf_set_admin('1')",'authenticated')]:

@@ -702,6 +702,55 @@ begin
     order by f.created_at desc limit least(greatest(coalesce(p_limit,50),1),200)) t), '[]'::jsonb);
 end $$;
 
+-- ── 삭제 (2026-12-27 · 본사만 · 되돌릴 수 없음) ─────────────────────────────
+-- 누가 언제 어떤 번호를 삭제했는지는 mf_log 에 남기고, 예전 기록 줄의 고객 · 고인 성함은 지운다
+create or replace function public.mf_funeral_delete(p_id bigint) returns void
+language plpgsql security definer set search_path = public as $$
+declare me public.mf_staff := public.mf__me(); f public.mf_funeral;
+begin
+  if me.role <> 'admin' then perform public.mf__err('삭제는 본사만 가능'); end if;
+  select * into f from public.mf_funeral where id = p_id for update;
+  if f.id is null then perform public.mf__err('장례 기록 없음'); end if;
+  update public.mf_consult set status = 'active', funeral_id = null where funeral_id = f.id;
+  update public.mf_coupon set status = 'registered', used_by = null, used_at = null where funeral_id = f.id and status = 'used';
+  update public.mf_coupon set funeral_id = null where funeral_id = f.id;
+  delete from public.mf_funeral where id = f.id;
+  update public.mf_log set detail = detail - 'deceased' where target = 'funeral:'||f.id;
+  perform public.mf__log('장례 삭제', 'funeral:'||f.id, jsonb_build_object('case_no', f.case_no));
+end $$;
+
+create or replace function public.mf_consult_delete(p_id bigint) returns void
+language plpgsql security definer set search_path = public as $$
+declare me public.mf_staff := public.mf__me(); c public.mf_consult;
+begin
+  if me.role <> 'admin' then perform public.mf__err('삭제는 본사만 가능'); end if;
+  select * into c from public.mf_consult where id = p_id for update;
+  if c.id is null then perform public.mf__err('상담 기록 없음'); end if;
+  update public.mf_funeral set consult_id = null where consult_id = c.id;
+  update public.mf_grave set consult_id = null where consult_id = c.id;
+  update public.mf_coupon set consult_id = null where consult_id = c.id;
+  delete from public.mf_consult where id = c.id;
+  update public.mf_log set detail = detail - 'client' where target = 'consult:'||c.id;
+  perform public.mf__log('가입증서 삭제', 'consult:'||c.id, jsonb_build_object('cert_no', c.cert_no));
+end $$;
+
+-- 할인권: 장례에 쓴 것은 장례에서 먼저 뺀다(무효 처리와 같은 규칙). 가입증서에 넣은 것은 증서의 할인 줄도 같이 뺀다
+create or replace function public.mf_coupon_delete(p_code text) returns void
+language plpgsql security definer set search_path = public as $$
+declare me public.mf_staff := public.mf__me(); v_code text := upper(trim(coalesce(p_code,''))); cp public.mf_coupon;
+begin
+  if me.role <> 'admin' then perform public.mf__err('삭제는 본사만 가능'); end if;
+  select * into cp from public.mf_coupon where code = v_code for update;
+  if cp.code is null then perform public.mf__err('등록되지 않은 할인권'); end if;
+  if cp.status = 'used' then perform public.mf__err('장례에 사용된 할인권 · 장례 기록에서 먼저 빼세요'); end if;
+  update public.mf_consult c set updated_by = me.id, updated_at = now(),
+      discounts = coalesce((select jsonb_agg(d order by n) from jsonb_array_elements(c.discounts) with ordinality t(d, n)
+                            where not (coalesce(d->>'kind','') = 'cp' and upper(trim(coalesce(d->>'code',''))) = v_code)), '[]'::jsonb)
+    where exists (select 1 from jsonb_array_elements(c.discounts) d where d->>'kind' = 'cp' and upper(trim(coalesce(d->>'code',''))) = v_code);
+  delete from public.mf_coupon where code = v_code;
+  perform public.mf__log('할인권 삭제', 'coupon:'||v_code, jsonb_build_object('status', cp.status));
+end $$;
+
 -- ── 기록 보기 (누가 언제) ─────────────────────────────────────────────
 create or replace function public.mf_log_list(p_target text) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
