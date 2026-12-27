@@ -34,6 +34,14 @@ async def main():
                 for i, x in enumerate(d): await x.save_as(f'{OUT}/{n}_{i+1}.png')
                 print([x.suggested_filename for x in d]); await g.screenshot(path=f'{OUT}/q_sheet_{n}.png'); await g.click('#qi-x')
             await pages('fam')
+            for v, x in ((0, 6547000), (20, 6235000), (30, 6079000), (100, 4987000)):
+                await g.click(f'[data-dc="{v}"]'); assert await T() == f'{x:,}원', (v, await T())
+                assert await g.evaluate("[...document.querySelectorAll('[data-dc]:checked')].map(e=>e.dataset.dc)") == [str(v)]
+            await pages('free')
+            await g.click('[data-dc="50"]'); await g.click('[data-r="VIP1호"]'); assert await T() == f'{5767000+780000:,}원', await T()
+            assert await g.evaluate("document.querySelectorAll('[data-r]:checked').length") == 1
+            await g.click('[data-r="8호실"]'); await g.click('#q-h'); await g.wait_for_timeout(300); await g.screenshot(path=f'{OUT}/q_halls.png')
+            await g.fill('#qh-q', '동래'); await g.click('.q-hl'); assert await T() == '5,767,000원'
             # 품목 선택 : 소주 10 + 맥주 10 = 53,000 / 생수 5 → 합계 바뀜
             await g.click('[data-it=liquor]')
             for i in (0, 1):
@@ -46,7 +54,7 @@ async def main():
             assert await T() == f'{5520000+181000+14000:,}원'
             await g.fill('[data-m=shop]', '200000'); await g.press('[data-m=shop]', 'Tab'); assert await T() == f'{5715000+70000:,}원'
             await g.click('[data-c=sup]'); await g.click('[data-c=cp]')
-            await g.click('[data-g=prod][data-v=nob]'); assert await T() == f'{1390000+150000+450000:,}원', await T()
+            await g.click('[data-g=prod][data-v=nob]'); assert await T() == f'{1390000+150000+350000:,}원', await T()
             await pages('nob'); await g.screenshot(path=f'{OUT}/q_nob.png', full_page=True)
         print('페이지 오류', errs); assert not errs
         await b.close()
