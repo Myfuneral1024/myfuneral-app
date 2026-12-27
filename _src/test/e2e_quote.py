@@ -41,7 +41,19 @@ async def main():
             await g.click('[data-dc="50"]'); await g.click('[data-r="VIP1호"]'); assert await T() == f'{5767000+780000:,}원', await T()
             assert await g.evaluate("document.querySelectorAll('[data-r]:checked').length") == 1
             await g.click('[data-r="8호실"]'); await g.click('#q-h'); await g.wait_for_timeout(300); await g.screenshot(path=f'{OUT}/q_halls.png')
-            await g.fill('#qh-q', '동래'); await g.click('.q-hl'); assert await T() == '5,767,000원'
+            await g.fill('#qh-q', '동래봉생'); await g.click('.q-hl'); assert await T() == '5,767,000원'
+            # 공개 요금만 있는 곳 · 요금 없는 곳
+            await g.click('#q-h'); await g.fill('#qh-q', '합천고려'); await g.click('.q-hl')
+            assert await T() == f'{1990000+1400000+160000+250000+50000+200000:,}원', await T()
+            await pages('open'); await g.screenshot(path=f'{OUT}/q_open.png', full_page=True)
+            await g.click('#q-h'); await g.wait_for_timeout(300); await g.click('[data-k=sido][data-v="부산"]'); await g.screenshot(path=f'{OUT}/q_halls.png'); await g.fill('#qh-q', '대동병원'); await g.click('.q-hl')
+            await g.click('#q-img'); assert await g.query_selector('.qt') is None
+            for k, v in dict(room=500000, rest=100000, ipgwan=200000).items(): await g.fill(f'[data-f={k}]', str(v)); await g.press(f'[data-f={k}]', 'Tab')
+            assert await T() == f'{1990000+1000000+200000+200000:,}원', await T()
+            await g.fill('[data-m=food]', '800000'); await g.press('[data-m=food]', 'Tab'); assert await T() == f'{3390000+800000:,}원'
+            await pages('none'); await g.screenshot(path=f'{OUT}/q_none.png', full_page=True)
+            assert await g.evaluate("document.documentElement.scrollWidth-innerWidth") <= 0
+            await g.click('#q-h'); await g.fill('#qh-q', '동래봉생'); await g.click('.q-hl'); assert await T() == '5,767,000원', await T()
             # 품목 선택 : 소주 10 + 맥주 10 = 53,000 / 생수 5 → 합계 바뀜
             await g.click('[data-it=liquor]')
             for i in (0, 1):
