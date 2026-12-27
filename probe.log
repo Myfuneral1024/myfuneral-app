@@ -1,0 +1,5 @@
+https://www.15774129.go.kr/ 000 ip= dns=0.298994 conn=0.000000 tls=0.000000 total=25.001999 curl: (28) Connection timed out after 25001 milliseconds
+https://15774129.go.kr/ 000 ip= dns=0.155872 conn=0.000000 tls=0.000000 total=25.001830 curl: (28) Connection timed out after 25001 milliseconds
+http://www.15774129.go.kr/ 000 ip= dns=0.000850 conn=0.000000 tls=0.000000 total=25.001674 curl: (28) Connection timed out after 25001 milliseconds
+https://www.busan.go.kr/ 000 ip= dns=0.316013 conn=0.000000 tls=0.000000 total=25.001523 curl: (28) Connection timed out after 25001 milliseconds
+https://www.mohw.go.kr/ 000 ip= dns=0.296478 conn=0.000000 tls=0.000000 total=25.001831 curl: (28) Connection timed out after 25001 milliseconds
