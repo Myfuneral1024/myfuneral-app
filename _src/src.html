@@ -430,6 +430,40 @@ body.hasbar #toast{bottom:calc(var(--nav) + 92px + env(safe-area-inset-bottom,0p
 .doc .brand{min-height:0;flex:none;text-decoration:none;gap:3.2mm}
 .doc .brand.sm{gap:2.2mm}
 .spv{background:#ededeb;border-radius:6px;padding:10px;overflow:hidden}
+/* 정산서 — 현장 상담서 표 모양 (2026-12-28 시안 A) : 바깥 테두리 없이 가는 가로줄 · 연회색 이름칸 · 번호는 회색 채움 */
+.doc .sx{--k:#3a3a38;--f:#8c8c88;--lab:#f1f1ee;--hl:#cfcfcb;padding:12mm 14mm 9mm}
+.doc .sx .top{align-items:flex-end;border-bottom:2pt solid var(--k);padding-bottom:3.2mm}
+.doc .sx .t1{font-family:"Noto Serif CJK KR","Noto Serif KR","Batang",serif;font-size:22pt;font-weight:700;letter-spacing:.12em;line-height:1;white-space:nowrap}
+.doc .sx .hr{display:flex;flex-direction:column;align-items:flex-end;gap:1.8mm}.doc .sx .hr p{font-size:8.6pt;color:#444;white-space:nowrap}
+.doc .sx .sh{margin:4.4mm 0 1mm;font-size:12.4pt}
+.doc .sx .sh .no{background:var(--f);color:#fff;border:0;width:auto;height:5.4mm;padding:0 1.8mm}
+.doc .sx .sh small{color:#444}
+.doc .sx table{border:0;border-top:1.4pt solid var(--k);border-bottom:.8pt solid var(--k)}
+.doc .sx th,.doc .sx td{border:0;border-bottom:.5pt solid var(--hl);height:7.7mm}
+.doc .sx tr:last-child>th,.doc .sx tr:last-child>td{border-bottom:0}
+.doc .sx th{background:var(--lab);color:var(--k);text-align:center;font-size:9.8pt}
+.doc .sx thead th{background:var(--lab);font-size:9.2pt;letter-spacing:0;border-bottom:.5pt solid var(--hl)}
+.doc .sx .est th,.doc .sx .est td{border-right:.5pt solid var(--hl)}.doc .sx .est tr>*:last-child{border-right:0}
+.doc .sx .est tbody th,.doc .sx .est.base tbody th,.doc .sx .est.chg tbody th{text-align:center;padding-left:2.4mm}
+.doc .sx .est .amt{font-weight:700}
+.doc .sx .est.base td.amt{font-size:10pt}
+.doc .sx .est.base td.amt.rq{text-align:right;letter-spacing:0;font-size:9.4pt}
+.doc .sx .est.base thead th:nth-child(4),.doc .sx .est.base tbody tr>th:nth-child(4){border-left:.8pt solid var(--k)}
+.doc .sx .fx th{background:#fff;height:6.6mm;font-size:8.8pt;color:#444;border-bottom:.8pt solid var(--k)}
+.doc .sx .fx td{height:9.4mm;text-align:right;font-weight:700;font-size:10.8pt;color:var(--k);border-right:.5pt solid var(--hl)}.doc .sx .fx td:last-child{border-right:0}
+.doc .sx .fx th.tot,.doc .sx .fx td.totv{background:var(--f);color:#fff}.doc .sx .fx td.totv{font-size:12.6pt}
+.doc .sx .u{font-style:normal;font-size:8.4pt;font-weight:500;color:#8a8a86;margin-left:1.4mm}.doc .sx .totv .u{color:#eee}
+.doc .sx .prom{background:none;border:0;padding:0;margin-top:2.4mm;flex-direction:row;align-items:baseline;gap:2mm}
+.doc .sx .prom b{font-size:9.2pt}.doc .sx .prom span{font-size:8.6pt}
+.doc .sx .cb{border-color:var(--k)}
+.doc .sx .conf{margin:4.4mm 0 2.4mm}
+.doc .sx .sg th,.doc .sx .sg td.sig{height:10.4mm}
+.doc .sx .sg td.sig{text-align:right}.doc .sx .sg td.sig .sl{float:none;margin:0 0 0 2mm;font-size:8.2pt;color:#8a8a86}
+.doc .sx .ft{border-top:.8pt solid var(--k)}
+.doc .page.sx.tight .sh{margin:3.4mm 0 1mm}.doc .page.sx.tight2 .sh{margin:2.6mm 0 .8mm}.doc .page.sx.tight2 .t1{font-size:19pt}
+.doc .page.sx.tight2 .brand.sm .mark{width:7.4mm;height:7.5mm}.doc .page.sx.tight2 .brand.sm .word{width:27mm;height:5.1mm}
+.doc .sx .msg{border:.5pt solid var(--hl);border-left:1.6mm solid var(--f)}
+.doc .page.sx.tight .fx td{height:8.4mm}.doc .page.sx.tight2 .fx td{height:7.6mm}.doc .page.sx.tight2 .fx th{height:5.8mm}
 .spv .doc{transform-origin:0 0;width:210mm}
 .spv .doc .page{box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .spv .doc .page+.page{margin-top:6mm}
@@ -1535,7 +1569,7 @@ const SD=(()=>{
   const LOGO_BIG='<div class="brand"><svg class="mark" viewBox="0 0 163 166"><use href="#lg-mark"/></svg><div class="bt"><svg class="word" viewBox="0 0 527 100"><use href="#lg-word"/></svg><span class="tag">소규모 가족장 · 무빈소장 전문 · 후불제 상조</span></div></div>';
   const LOGO_SM='<div class="brand sm"><svg class="mark" viewBox="0 0 163 166"><use href="#lg-mark"/></svg><svg class="word" viewBox="0 0 527 100"><use href="#lg-word"/></svg></div>';
   const sec=(no,t,small)=>'<h2 class="sh"><span class="no">'+no+'</span>'+t+(small?'<small>'+small+'</small>':'')+'</h2>';
-  const head=M=>'<header class="top">'+LOGO_BIG+'<div class="tt"><h1>장례 정산서</h1><p>정산일 '+esc(M.date||'　')+' · No. '+esc(M.no)+'</p></div></header>';
+  const head=M=>'<header class="top"><h1 class="t1">장례 정산서</h1><div class="hr">'+LOGO_SM+'<p>정산일 '+esc(M.date||'　')+' · No. '+esc(M.no)+'</p></div></header>';   /* 2026-12-28 현장 상담서 표 모양(시안 A) : 제목 왼쪽 · 로고 오른쪽 */
   const headSm=()=>'<header class="top sm">'+LOGO_SM+'<div class="tt"><b>장례 정산서</b></div></header>';
   const foot=pg=>'<footer class="ft"><span>나만의장례 · 후불제 상조 · 100% 직영 장례지도사</span><span>24시간 <b>1661-4214</b> · www.myfuneral.co.kr'+(pg?'<em>'+pg+'</em>':'')+'</span></footer>';
 
@@ -1545,23 +1579,21 @@ const SD=(()=>{
   function base(M){ const R=M.base; let rows='';
     const c=r=>r?'<th>'+esc(r.g)+'</th><td>'+nb(r.t)+'</td><td class="amt'+(r.req?' rq':'')+'">'+(r.req?'필수':won(r.v))+'</td>':'<th class="em"></th><td></td><td></td>';
     for(let i=0;i<R.length;i+=2) rows+='<tr>'+c(R[i])+c(R[i+1])+'</tr>';
-    return sec('02','기본 상품 내역','<b>'+esc(M.prodBase||M.prod)+'</b> 상품에 들어 있는 것')+
+    return sec('02','기본 상품 내역',esc(M.prodBase||M.prod))+
       '<table class="est base"><colgroup><col style="width:21mm"><col style="width:45mm"><col style="width:25mm"><col style="width:21mm"><col style="width:45mm"><col style="width:25mm"></colgroup>'+
-      '<thead><tr><th>항목</th><th>내용</th><th>금액</th><th>항목</th><th>내용</th><th>금액</th></tr></thead><tbody>'+rows+'</tbody>'+
-      '<tfoot><tr class="sum"><th colspan="4">기본 상품 금액 (필수 항목 포함)</th><td colspan="2" class="amt">'+won(M.B)+'</td></tr></tfoot></table>'; }
-  function chg(M){ const R=M.chg;
-    const body=R.length?R.map(r=>'<tr><th>'+esc(r.g)+'</th><td>'+nb(r.t)+(r.s?'<small>'+nb(r.s)+'</small>':'')+'</td><td class="tagc"><span class="tg'+(r.tag==='공제'?' m':'')+'">'+esc(r.tag)+'</span></td><td class="amt">'+sw(r.v)+'</td></tr>').join('')
-      :'<tr class="none"><td colspan="4">추가 · 변경 없이 상품 구성 그대로 진행했습니다.</td></tr>';
+      '<thead><tr><th>품목</th><th>구성</th><th>금액</th><th>품목</th><th>구성</th><th>금액</th></tr></thead><tbody>'+rows+'</tbody></table>'; }
+  function chg(M){ const R=M.chg, D=M.disc||[];   /* 공제 · 변경 · 추가 · 할인을 한 표에 */
+    const body=R.map(r=>'<tr><th>'+esc(r.g)+'</th><td>'+nb(r.t)+(r.s?'<small>'+nb(r.s)+'</small>':'')+'</td><td class="tagc">'+esc(r.tag)+'</td><td class="amt">'+sw(r.v)+'</td></tr>').join('')+
+      D.map(d=>'<tr><th>할인</th><td>'+nb(d.t)+(d.s?'<small>'+nb(d.s)+'</small>':'')+'</td><td class="tagc">할인</td><td class="amt">'+won(-d.v)+'</td></tr>').join('')
+      ||'<tr class="none"><td colspan="4">추가 · 변경 없이 상품 구성 그대로 진행했습니다.</td></tr>';
     return sec('03','추가 · 변경 내역','쓰지 않으신 항목은 100% 공제')+
-      '<table class="est chg"><colgroup><col style="width:27mm"><col style="width:105mm"><col style="width:18mm"><col style="width:32mm"></colgroup>'+
-      '<thead><tr><th>항목</th><th>내용</th><th>구분</th><th>금액</th></tr></thead><tbody>'+body+'</tbody>'+
-      (R.length?'<tfoot><tr class="sum"><th colspan="3">추가 · 변경 합계</th><td class="amt">'+sw(M.C)+'</td></tr></tfoot>':'')+'</table>'; }
-  function total(M){
-    const r='<tr><th>기본 상품</th><td>'+nb(M.prodBase||M.prod)+'</td><td class="amt">'+won(M.B)+'</td></tr>'+
-      '<tr><th>추가 · 변경</th><td>'+(M.chg.length?nb([...new Set(M.chg.map(r=>r.g))].join(' · '))+' (위 03)':'없음')+'</td><td class="amt">'+(M.C?sw(M.C):'0원')+'</td></tr>'+
-      (M.disc.length?M.disc.map(d=>'<tr><th>할인</th><td>'+nb(d.t)+(d.s?'<small>'+nb(d.s)+'</small>':'')+'</td><td class="amt">'+won(-d.v)+'</td></tr>').join(''):'<tr><th>할인</th><td>없음</td><td class="amt">0원</td></tr>');
-    return sec('04','정산 금액')+'<table class="est tot"><colgroup><col style="width:30mm"><col style="width:102mm"><col style="width:50mm"></colgroup><tbody>'+r+'</tbody>'+
-      '<tfoot><tr><th>정산 금액</th><td>기본 상품'+(M.C?(M.C>0?' + ':' − ')+'추가 · 변경':'')+(M.D?' − 할인':'')+'</td><td class="amt total">'+won(M.T)+'</td></tr></tfoot></table>'+
+      '<table class="est chg"><colgroup><col style="width:25mm"><col><col style="width:18mm"><col style="width:32mm"></colgroup>'+
+      '<thead><tr><th>품목</th><th>내용</th><th>구분</th><th>금액</th></tr></thead><tbody>'+body+'</tbody></table>'; }
+  function total(M){ const un=Math.abs(M.chg.reduce((s,r)=>s+(r.v<0?r.v:0),0)), ad=M.chg.reduce((s,r)=>s+(r.v>0?r.v:0),0);   /* 현장 상담서 「정산 금액 내역」과 같은 한 줄 */
+    const c=v=>'<td>'+Math.round(v).toLocaleString('ko-KR')+'<i class="u">원</i></td>';
+    return sec('04','정산 금액')+'<table class="fx"><colgroup><col><col><col><col><col style="width:46mm"></colgroup>'+
+      '<tr class="ch"><th>상품금액</th><th>− 공제금액</th><th>− 할인금액</th><th>+ 추가금액</th><th class="tot">총 정산 금액</th></tr>'+
+      '<tr>'+c(M.B)+c(un)+c(M.D)+c(ad)+'<td class="totv">'+Math.round(M.T).toLocaleString('ko-KR')+'<i class="u">원</i></td></tr></table>'+
       '<div class="prom"><b>부당한 추가 요금은 200% 돌려 드립니다.</b><span>장례식장 시설 사용료 · 음식, 화장장 사용료, 장지 비용은 각 시설에 따로 내십니다.</span></div>'; }
   function pay(M){ const P=M.pay||{m:[]};
     return sec('05','결제')+'<table class="kv">'+CG4+
@@ -1572,8 +1604,7 @@ const SD=(()=>{
   function sign(M){ const m=String(M.msg||'').replace(/\r/g,'').split('\n').slice(0,3).join('\n').trim();
     return (m?'<div class="msg">'+(m.includes('\n')?'<b>전하는 말씀</b><p class="ml">'+esc(m)+'</p>':'<p><b>전하는 말씀</b>'+esc(m)+'</p>')+'</div>':'')+
       '<p class="conf"><span>위 내용으로 장례를 마치고, 정산 내역을 함께 확인하였습니다.</span><span class="date">'+esc(M.date||'20　　.　　.　　.')+'</span></p>'+
-      '<div class="sign"><table class="sg"><colgroup><col style="width:24mm"><col></colgroup><tr><th colspan="2" class="sgh">장례지도사</th></tr><tr><th>성명</th><td class="sig"><span class="nm">'+esc(M.dir||'')+'</span><span class="sl">(서명 또는 인)</span></td></tr><tr><th>연락처</th><td>'+esc(M.dirT||'')+'</td></tr></table>'+
-      '<table class="sg"><colgroup><col style="width:24mm"><col></colgroup><tr><th colspan="2" class="sgh">유가족 대표</th></tr><tr><th>성명</th><td class="sig"><span class="nm">'+esc(M.rep||'')+'</span><span class="sl">(서명 또는 인)</span></td></tr><tr><th>고인과 관계</th><td>'+esc(M.rel||'')+'</td></tr></table></div>'; }
+      '<table class="sg"><colgroup><col style="width:27mm"><col><col style="width:27mm"><col></colgroup><tr><th>장례지도사</th><td class="sig"><span class="nm">'+esc(M.dir||'')+'</span><span class="sl">(서명)</span></td><th>유가족 대표</th><td class="sig"><span class="nm">'+esc(M.rep||'')+'</span><span class="sl">(서명)</span></td></tr></table>'; }
 
   const over=p=>{ const q=p.classList.contains('pin')?p:(p.querySelector('.pin')||p); return q.scrollHeight>q.clientHeight+1; };
   /* 칸 글이 넘치면 글자를 조금씩 줄여 한 줄에 맞춤 → 그래도 넘치면 알림 */
@@ -1585,7 +1616,7 @@ const SD=(()=>{
   /* 늘 A4 한 장 (2026-12-06 사용자 지시 「2페이지로 나눠져서 보기에 불편 · 한 페이지에 다 넣어 줘」, 예전에는 넘치면 두 장으로 나눴음)
      넘치면 ① 줄 높이 · 칸 사이를 줄이고(tight) ② 머리 · 소제목 · 서명 칸까지 줄이고(tight2) ③ 그래도 넘치면 안쪽 전체를 같은 비율로 줄여(.pin transform) 한 장에 맞춘다 */
   function build(host,M){
-    host.innerHTML='<section class="page"><div class="pin">'+head(M)+info(M)+base(M)+chg(M)+total(M)+pay(M)+sign(M)+foot('')+'</div></section>';
+    host.innerHTML='<section class="page sx"><div class="pin">'+head(M)+info(M)+base(M)+chg(M)+total(M)+pay(M)+sign(M)+foot('')+'</div></section>';
     const pg=host.querySelector('.page'), pin=pg.querySelector('.pin');
     if(!pin.clientHeight) return {pages:1,bad:[],k:1};   /* 화면에 안 보일 때(인쇄 중 등)는 잴 수 없음 → 다시 보일 때 render() */
     let bad=fit(host), k=1;
