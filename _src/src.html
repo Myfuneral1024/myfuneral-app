@@ -2137,11 +2137,11 @@ const qf=id=>{ try{ return JSON.parse(LS.get('mfa-qf-'+id)||'{}')||{}; }catch(e)
 function qHall(id){ const h=HALLS.find(x=>x.id===id); if(h.rooms) return h; const f=qf(id), v=k=>+f[k]||0;
   return Object.assign({},h,{rooms:[{n:'빈소',d:v('room')}],fac:{rest:v('rest'),ipgwan:v('ipgwan'),clean:v('clean'),waste:v('waste')},f}); }
 function qNew(id){ const h=qHall(id||HALLS[0].id), by=[...h.rooms].sort((a,b)=>a.d-b.d), md=by[Math.floor((by.length-1)/2)];   /* 기본 호실 : room0, 없으면 중간 요금 (늘 최저가로 안내하지 않기 · 사용자 2026-12-27) */
-  return {h:h.id,room:h.room0||md.n,days:2,prod:'fam',guests:h.std?h.std.guests:50,grade:'중',sang:3,disc:h.sale||0,sup:false,cp:false,m:{},n:{food:{},drink:{},liquor:{},shop:{}}}; }
+  return {h:h.id,room:h.room0||md.n,days:2,prod:'fam',guests:h.std?h.std.guests:50,grade:!h.rite||h.rite['중']!=null?'중':Object.keys(h.rite)[0],sang:3,disc:h.sale||0,sup:false,cp:false,m:{},n:{food:{},drink:{},liquor:{},shop:{}}}; }
 function qCalc(s){ const h=qHall(s.h), fam=s.prod==='fam', rm=h.rooms.find(x=>x.n===s.room)||h.rooms[0], o={h,fam,rm,L:[],D:[],cat:{},src:{}};
   o.full=fam?rm.d*s.days:0; o.disc=fam?s.disc:0; o.off=Math.round(o.full*o.disc/100); o.dt=o.disc===100?'무료':o.disc+'% 할인';
   if(fam) o.L.push(['빈소 사용료',o.full-o.off]);
-  o.L.push(['안치료',h.fac.rest*s.days],['입관실 사용료',h.fac.ipgwan]); if(fam) o.L.push(['청소 및 오물수거료',h.fac.clean]); o.L.push(['의료폐기물 처리비',h.fac.waste]); (h.fac.etc||[]).forEach(x=>o.L.push(x)); o.L=o.L.filter((x,i)=>x[1]||(fam&&!i));   /* 청소비는 빈소를 쓸 때만 (e하늘 「빈소이용시 1회 발생」 2026-12-27) */
+  o.L.push(['안치료',h.fac.rest*s.days],['입관실 사용료',h.fac.ipgwan]); if(fam) o.L.push(['청소 및 오물수거료',h.fac.clean]); o.L.push(['의료폐기물 처리비',h.fac.waste]); (h.fac.etc||[]).forEach(x=>{ if(fam||/폐기물|적출물/.test(x[0])) o.L.push([x[0],x[1]*(x[2]?s.days:1)]); });   /* etc : [이름, 금액, 1이면 하루마다]. 빈소에 딸린 것은 가족장만 */ o.L=o.L.filter((x,i)=>x[1]||(fam&&!i));   /* 청소비는 빈소를 쓸 때만 (e하늘 「빈소이용시 1회 발생」 2026-12-27) */
   QCAT.forEach(([k,l])=>{ const q=s.n[k], ks=Object.keys(q).filter(i=>q[i]>0); let v;
     if(ks.length){ v=ks.reduce((t,i)=>t+h[k][i][1]*q[i],0); o.src[k]='품목 '+ks.length+'개'; }
     else if(s.m[k]!=null){ v=s.m[k]; o.src[k]='직접 입력'; }
@@ -2154,7 +2154,7 @@ function qCalc(s){ const h=qHall(s.h), fam=s.prod==='fam', rm=h.rooms.find(x=>x.
   o.sang=o.price-o.D.reduce((t,x)=>t+x[1],0); o.T=o.sang+o.hall;
   o.cond=[(fam&&!h.f?rm.n+' / ':'')+(s.days+1)+'일장 / '+(fam?'가족장':'무빈소장')].concat(fam?['조문객 '+s.guests+'명']:[],'화장 기준');
   const eat=['food','drink','liquor','shop'].some(k=>fam&&o.cat[k]);
-  o.note=[eat?'음식 및 매점용품은 예상 주문량입니다.':'',o.rite&&h.rite?'제물은 '+[h.rite[s.grade]?s.grade+' 등급':'',s.sang?'상식 '+s.sang+'회':''].filter(Boolean).join(', ')+' 기준입니다.':''].filter(Boolean);
+  o.note=[eat?'음식 및 매점용품은 예상 주문량입니다.':'',o.rite&&h.rite?'제물은 '+[h.rite[s.grade]?(Object.keys(h.rite).length>1?s.grade+' 등급':'기본 상차림'):'',s.sang&&h.sang?'상식 '+s.sang+'회':''].filter(Boolean).join(', ')+' 기준입니다.':''].filter(Boolean);
   /* 금액이 비어 있는 항목은 「별도」로 적어 총액이 낮아 보이지 않게 */
   o.miss=[[!h.fac.rest,'안치료'],[!h.fac.ipgwan,'입관실 사용료'],[fam&&!o.cat.food,'음식비'],[fam&&!o.cat.drink&&!o.cat.liquor,'음료 및 주류'],[fam&&!o.cat.shop,'매점용품'],[fam&&!o.rite&&s.grade!=='x','제물비용']].filter(x=>x[0]).map(x=>x[1]);
   o.ex='제단 꽃장식, 화장료, 장지 비용, 유골함'+(o.miss.length?', '+o.miss.join(', '):''); o.ex+=(((o.ex.charCodeAt(o.ex.length-1)-44032)%28)?'은':'는')+' 별도입니다.';
@@ -2204,7 +2204,7 @@ on(/^\/q$/,async()=>{
       (h.f?'<section class="sec"><h2 class="sec-h">요금 입력<small>공개 요금 미등록</small></h2>'+QF.filter(x=>o.fam||!/room|clean|rite/.test(x[0])).map(([k,l])=>'<label class="qa" style="grid-template-columns:minmax(0,1fr) 150px"><span>'+l+'</span><input class="in" inputmode="numeric" data-f="'+k+'" placeholder="0" value="'+(h.f[k]?(+h.f[k]).toLocaleString('ko-KR'):'')+'"></label>').join('')+'<p class="note">입력한 요금은 이 휴대폰에 저장</p></section>':o.fam?'<section class="sec" style="gap:0"><h2 class="sec-h" style="margin-bottom:8px">호실 선택<small>1일 요금</small></h2>'+h.rooms.map(x=>'<label class="q-rm"><input type="checkbox" data-r="'+esc(x.n)+'"'+(x.n===o.rm.n?' checked':'')+'><span>'+esc(x.n)+'<small>'+[x.f?x.f+'층':'',x.p?x.p+'평':'',x.s?x.s+'석':''].filter(Boolean).join(' · ')+'</small></span><b>'+won(x.d)+'</b></label>').join('')+'</section>':'')+
       '<section class="sec"><h2 class="sec-h">상조 상품</h2>'+seg('prod',[['nob','무빈소장<br>139만 원'],['fam','가족장<br>199만 원']])+'</section>'+
       (o.fam?'<section class="sec"><h2 class="sec-h">음식 · 매점</h2>'+stp('guests','조문객',QS.guests+'명')+QCAT.map(([k,l])=>'<div class="qa"><span>'+l+'<small>'+o.src[k]+'</small></span>'+(h[k]?'<button type="button" class="btn btn-l" data-it="'+k+'">품목 선택</button>':'<i></i>')+'<input class="in" inputmode="numeric" data-m="'+k+'" aria-label="'+l+' 금액" value="'+o.cat[k].toLocaleString('ko-KR')+'"></div>').join('')+'</section>'+
-      (h.f?'':!h.rite?'<section class="sec"><h2 class="sec-h">제물</h2><label class="qa" style="grid-template-columns:minmax(0,1fr) 150px"><span>제물비용<small>금액 입력</small></span><input class="in" inputmode="numeric" data-m="rite" aria-label="제물비용 금액" value="'+o.rite.toLocaleString('ko-KR')+'"></label></section>':'<section class="sec"><h2 class="sec-h">제물</h2>'+seg('grade',[['상','상'],['중','중'],['하','하'],['x','안 함']])+stp('sang','상식',QS.sang+'회')+'<div class="q-line"><span>제물비용</span><b>'+won(o.rite)+'</b></div></section>'):'')+
+      (h.f?'':!h.rite?'<section class="sec"><h2 class="sec-h">제물</h2><label class="qa" style="grid-template-columns:minmax(0,1fr) 150px"><span>제물비용<small>금액 입력</small></span><input class="in" inputmode="numeric" data-m="rite" aria-label="제물비용 금액" value="'+o.rite.toLocaleString('ko-KR')+'"></label></section>':'<section class="sec"><h2 class="sec-h">제물</h2>'+seg('grade',Object.keys(h.rite).map(k=>[k,k]).concat([['x','안 함']]))+(h.sang?stp('sang','상식',QS.sang+'회'):'')+'<div class="q-line"><span>제물비용</span><b>'+won(o.rite)+'</b></div></section>'):'')+
       '<section class="sec" style="gap:4px"><h2 class="sec-h">상조 할인</h2>'+chk('sup',SUP.name,sgn(-SUP.amount))+chk('cp','카카오톡 채널 할인권',sgn(-CPD.amount))+'</section>'+
       '<section class="sec"><h2 class="sec-h">계산내역</h2>'+ln('상조비용 ('+(o.fam?'가족장':'무빈소장')+')',won(o.price))+o.D.map(x=>ln(x[0],sgn(-x[1]),'q-ok')).join('')+'<hr class="q-hr">'+
       (o.fam?ln('빈소 사용료 ('+(h.f?'':o.rm.n+' · ')+QS.days+'일)',won(o.full))+'<div class="fld"><span class="lbl">빈소 할인</span><div class="q-dc">'+[[0,'없음'],[20,'20%'],[30,'30%'],[50,'50%'],[100,'무료']].map(([v,t])=>'<label><input type="checkbox" data-dc="'+v+'"'+(QS.disc===v?' checked':'')+'><span>'+t+'</span></label>').join('')+'</div></div>'+(o.off?ln('할인 후 빈소 사용료',won(o.full-o.off),'q-ok'):''):'')+
@@ -2212,7 +2212,7 @@ on(/^\/q$/,async()=>{
       '<button type="button" class="btn btn-p btn-lg" id="q-img">금액표 이미지 만들기</button><button type="button" class="btn btn-l" id="q-copy">카카오톡 글 복사</button></section></div>');
     $('#bar').innerHTML='<div class="t"><span>상조 '+won(o.sang)+' + 장례식장 '+won(o.hall)+'</span><b>'+won(o.T)+'</b></div>';
     $('#view').style.animation='none';
-    $('#q-h').onclick=()=>qHalls(id=>{ if(id===QS.h) return; const p=QS; QS=qNew(id); ['prod','days','guests','grade','sang','sup','cp'].forEach(k=>{ QS[k]=p[k]; }); draw(); window.scrollTo(0,0); });
+    $('#q-h').onclick=()=>qHalls(id=>{ if(id===QS.h) return; const p=QS; QS=qNew(id); ['prod','days','guests','sang','sup','cp'].forEach(k=>{ QS[k]=p[k]; }); if(p.grade==='x') QS.grade='x'; draw(); window.scrollTo(0,0); });
     const again=s=>{ draw(); const f=$(s); if(f) f.focus({preventScroll:true}); };
     $$('[data-r]').forEach(b=>b.onchange=()=>{ QS.room=b.dataset.r; again('[data-r="'+b.dataset.r+'"]'); });
     $$('[data-dc]').forEach(b=>b.onchange=()=>{ QS.disc=+b.dataset.dc; again('[data-dc="'+b.dataset.dc+'"]'); });

@@ -44,15 +44,21 @@ async def main():
             await g.fill('#qh-q', '동래봉생'); await g.click('.q-hl'); assert await T() == '5,767,000원'
             # 공개 요금만 있는 곳 · 요금 없는 곳
             await g.click('#q-h'); await g.fill('#qh-q', '합천고려'); await g.click('.q-hl')
-            assert await T() == f'{1990000+1400000+160000+250000+50000+200000:,}원', await T()
+            assert await T() == f'{1990000+1400000+160000+250000:,}원', await T()
             await pages('open'); await g.screenshot(path=f'{OUT}/q_open.png', full_page=True)
-            await g.click('#q-h'); await g.wait_for_timeout(300); await g.click('[data-k=sido][data-v="부산"]'); await g.screenshot(path=f'{OUT}/q_halls.png'); await g.fill('#qh-q', '대동병원'); await g.click('.q-hl')
+            await g.click('#q-h'); await g.wait_for_timeout(300); await g.click('[data-k=sido][data-v="부산"]'); await g.screenshot(path=f'{OUT}/q_halls.png'); await g.fill('#qh-q', '동산병원'); await g.click('.q-hl')
             await g.click('#q-img'); assert await g.query_selector('.qt') is None
             for k, v in dict(room=500000, rest=100000, ipgwan=200000).items(): await g.fill(f'[data-f={k}]', str(v)); await g.press(f'[data-f={k}]', 'Tab')
             assert await T() == f'{1990000+1000000+200000+200000:,}원', await T()
             await g.fill('[data-m=food]', '800000'); await g.press('[data-m=food]', 'Tab'); assert await T() == f'{3390000+800000:,}원'
             await pages('none'); await g.screenshot(path=f'{OUT}/q_none.png', full_page=True)
             assert await g.evaluate("document.documentElement.scrollWidth-innerWidth") <= 0
+            # 공개 요금 + 제물 등급 (대동병원 : 5호실 60만 · 중 등급 700,000 + 상식 3회)
+            await g.click('#q-h'); await g.fill('#qh-q', '대동병원'); await g.click('.q-hl')
+            assert await T() == f'{1990000+1100000+200000+300000+300000+700000+90000:,}원', await T()
+            await g.click('[data-g=grade][data-v="상"]'); assert await T() == f'{4680000+200000:,}원', await T()
+            await pages('open2'); await g.screenshot(path=f'{OUT}/q_open2.png', full_page=True)
+            await g.click('#q-h'); await g.fill('#qh-q', '해운대백'); await g.click('.q-hl'); print('해운대백', await T())
             await g.click('#q-h'); await g.fill('#qh-q', '동래봉생'); await g.click('.q-hl'); assert await T() == '5,767,000원', await T()
             # 품목 선택 : 소주 10 + 맥주 10 = 53,000 / 생수 5 → 합계 바뀜
             await g.click('[data-it=liquor]')
