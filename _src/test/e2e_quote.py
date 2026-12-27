@@ -1,0 +1,53 @@
+# 2026-12-27 전체 금액 계산 (/q) 시험 — 서버 없이(가짜 응답). python3 test/e2e_quote.py <시험 빌드 폴더> <캡처 폴더> [pretendard 패키지 폴더]
+import asyncio, json, sys, os
+from playwright.async_api import async_playwright
+R, OUT = sys.argv[1], sys.argv[2]; PF = sys.argv[3] if len(sys.argv) > 3 else None
+os.makedirs(OUT, exist_ok=True); U = 'http://127.0.0.1:8790/'
+ME = {'id':1,'name':'시험','role':'admin','status':'active','perm':{},'pending':0}
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(); errs = []
+        for w in (320, 390, 1280):
+            c = await b.new_context(viewport={'width':w,'height':844}, device_scale_factor=2 if w < 1000 else 1, service_workers='block', accept_downloads=True, permissions=['clipboard-read','clipboard-write'])
+            async def h(r):
+                u = r.request.url
+                if '/rest/v1/rpc/' in u: await r.fulfill(json=ME if u.endswith('mf_whoami') else ({} if u.endswith('mf_settings') or u.endswith('mf_dash') else []))
+                elif u.startswith(U):
+                    f = os.path.join(R, u[len(U):].split('?')[0].split('#')[0] or 'index.html'); await (r.fulfill(path=f) if os.path.isfile(f) else r.fulfill(status=404))
+                elif PF and 'pretendard@' in u: await r.fulfill(path=os.path.join(PF, u.split('pretendard@1.3.9/')[1]), headers={'access-control-allow-origin':'*'})
+                else: await r.abort()
+            await c.route('**/*', h)
+            await c.add_init_script("localStorage.setItem('mfa-session',JSON.stringify({a:'x',r:'y',e:9999999999}))")
+            g = await c.new_page(); g.on('pageerror', lambda e: errs.append(str(e)))
+            await g.goto(U + '#/q'); await g.wait_for_selector('#q-img'); T = lambda: g.inner_text('#bar b')
+            assert await T() == '5,767,000원', await T()
+            over = await g.evaluate("document.documentElement.scrollWidth-innerWidth"); assert over <= 0, (w, over)
+            await g.screenshot(path=f'{OUT}/q_{w}.png', full_page=True)
+            if w != 390: continue
+            await g.click('#q-copy'); print(await g.evaluate('navigator.clipboard.readText()'))
+            async def pages(n):
+                await g.click('#q-img'); await g.wait_for_selector('#qi-d:not([disabled])', timeout=20000)
+                bad = await g.evaluate("[...document.querySelectorAll('.qt')].map(q=>{const s=q.getBoundingClientRect().width/1080,f=q.querySelector('.ft').getBoundingClientRect();return [Math.round((q.getBoundingClientRect().bottom-f.bottom)/s),[...q.querySelectorAll('.w')].filter(e=>e.scrollWidth>e.clientWidth+1).length]})")
+                print(n, '아래 여백·넘침', bad); assert all(x[0] >= 40 and x[1] == 0 for x in bad)
+                d = []; g.on('download', lambda x: d.append(x)); await g.click('#qi-d'); await g.wait_for_timeout(2500)
+                assert len(d) == 3; 
+                for i, x in enumerate(d): await x.save_as(f'{OUT}/{n}_{i+1}.png')
+                print([x.suggested_filename for x in d]); await g.screenshot(path=f'{OUT}/q_sheet_{n}.png'); await g.click('#qi-x')
+            await pages('fam')
+            # 품목 선택 : 소주 10 + 맥주 10 = 53,000 / 생수 5 → 합계 바뀜
+            await g.click('[data-it=liquor]')
+            for i in (0, 1):
+                for _ in range(20): await g.click(f'.sheet [data-i="{i}"][data-v="1"]')
+            await g.screenshot(path=f'{OUT}/q_items.png'); await g.click('.sheet [data-ok]')
+            assert await T() == '5,820,000원', await T()
+            await g.click('[data-c=sup]'); await g.click('[data-c=cp]'); assert await T() == '5,520,000원', await T()
+            await pages('disc')
+            await g.click('[data-s=guests][data-v="1"]'); print('60명', await T())   # 음식 1,086,000 · 음료 83,000 · 주류는 고른 품목 그대로
+            assert await T() == f'{5520000+181000+14000:,}원'
+            await g.fill('[data-m=shop]', '200000'); await g.press('[data-m=shop]', 'Tab'); assert await T() == f'{5715000+70000:,}원'
+            await g.click('[data-c=sup]'); await g.click('[data-c=cp]')
+            await g.click('[data-g=prod][data-v=nob]'); assert await T() == f'{1390000+150000+450000:,}원', await T()
+            await pages('nob'); await g.screenshot(path=f'{OUT}/q_nob.png', full_page=True)
+        print('페이지 오류', errs); assert not errs
+        await b.close()
+asyncio.run(main())

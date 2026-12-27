@@ -25,6 +25,8 @@ for k, v in [('__SYM__', sym), ('__MARK__', mark), ('__WORD__', word)]:
     s = s.replace(k, v)
 s = s.replace("url:'__SB_URL__'", "url:" + json.dumps(url)).replace("key:'__SB_KEY__'", "key:" + json.dumps(key)).replace("ver:'__VER__'", "ver:" + json.dumps(ver))
 
+assert s.count('__HALLS__') == 1
+s = s.replace('__HALLS__', json.dumps(json.load(open(os.path.join(HERE, 'halls.json'), encoding='utf-8')), ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c'))   # 장례식장 가격표 (전체 금액 계산)
 os.makedirs(OUT, exist_ok=True)
 open(os.path.join(OUT, 'index.html'), 'w', encoding='utf-8').write(s)
 manifest = {
