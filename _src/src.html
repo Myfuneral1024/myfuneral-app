@@ -2194,7 +2194,7 @@ function qaN(nm){ const m=/(\d+)\s*(인분|인\b|명)/.exec(nm); return m?+m[1]:
 function qaMid(a){ return a.length?a.sort((x,y)=>x.c-y.c)[Math.floor((a.length-1)/2)]:null; }
 function qAuto(h,k,g,lv){ const L=h[k]; if(!L||!L.length||!g) return null; const n={}, set=Math.max(1,Math.round(g/50)), used={}; lv=k==='food'&&lv||'md'; if(lv!=='md'&&!qAuto(h,k,g,'md')) return null;
   const pick=(re,ex,qf)=>{ const c=[]; L.forEach((x,i)=>{ if(used[i]||!x[1]||!re.test(x[0])||(ex&&ex.test(x[0]))) return; const q=qf(x); c.push({i,q,c:q*x[1]}); }); const m=qaMid(c); if(m){ n[m.i]=m.q; used[m.i]=1; } return m; };
-  if(k==='food'){ let ok=0; QA.food.forEach(([nm,re,ex])=>{ if(lv==='lo'&&(nm==='수육'||nm==='전')) return; if(pick(re,ex,x=>{ const s=qaN(x[0]); return s?Math.ceil(g/s):x[1]<20000&&/인분|인\)/.test(x[0])?g:set; })) ok++; });
+  if(k==='food'){ let ok=0, gb=0; QA.food.forEach(([nm,re,ex])=>{ if(lv==='lo'&&(nm==='수육'||nm==='전')) return; if(nm==='국'&&gb){ ok++; return; } const m=pick(re,ex,x=>{ const s=qaN(x[0]); return s?Math.ceil(g/s):x[1]<20000&&/인분|인\)/.test(x[0])?g:set; }); if(m){ ok++; if(nm==='밥') gb=/^[^(]*(국|탕)\s*[,+·]\s*밥/.test(L[m.i][0]); } });
     if(ok<(lv==='lo'?2:3)) return null; const ns=lv==='lo'?2:lv==='hi'?4:3;
     if(lv==='hi') pick(/떡|과일|샐러드/,/떡국|떡볶이|떡갈비/,x=>set);
     const c=[]; L.forEach((x,i)=>{ if(!used[i]&&x[1]>=20000&&x[1]<=150000&&!QA.side.test(x[0])&&!qaN(x[0])) c.push({i,c:x[1]}); }); c.sort((a,b)=>a.c-b.c);
@@ -2202,7 +2202,7 @@ function qAuto(h,k,g,lv){ const L=h[k]; if(!L||!L.length||!g) return null; const
   else if(k==='shop'){ let ok=0; QA.shop.forEach(([,re,ex])=>{ if(pick(re,ex,x=>set*3)) ok++; }); if(ok<3) return null; }
   else { let ok=0; QA[k].forEach(([,re,ex,r])=>{ if(pick(re,ex,x=>{ const u=Math.ceil(g*r); const b=/(\d+)\s*(개입|입|캔|병|개)\b/.exec(x[0]); const bx=x[1]>=6000?(b&&+b[1]>1?+b[1]:20):1; return Math.max(1,Math.ceil(u/bx)); })) ok++; }); if(!ok) return null; }
   const v=Object.keys(n).reduce((t,i)=>t+L[i][1]*n[i],0), per=v/Math.max(g,50), R={food:[5000,32000],drink:[400,2600],liquor:[300,2000],shop:[1000,5000]}[k];
-  return lv==='md'&&(per<R[0]||per>R[1])?null:{n,v}; }   /* 1인당 금액이 터무니없으면(단위가 다른 곳) 예상하지 않음 */
+  return lv==='md'&&(per<R[0]||per>R[1])?null:{n,v}; }   /* 「시락국,밥」처럼 국이 든 밥을 고르면 국은 따로 넣지 않음(gb) */   /* 1인당 금액이 터무니없으면(단위가 다른 곳) 예상하지 않음 */
 function qCalc(s){ const h=qHall(s.h), fam=s.prod==='fam', rm=h.rooms.find(x=>x.n===s.room)||h.rooms[0], o={h,fam,rm,L:[],D:[],cat:{},src:{}};
   o.full=fam?rm.d*s.days:0; o.disc=fam?s.disc:0; o.off=Math.round(o.full*o.disc/100); o.dt=o.disc===100?'무료':o.disc+'% 할인';
   if(fam) o.L.push(['빈소 사용료',o.full-o.off]);
